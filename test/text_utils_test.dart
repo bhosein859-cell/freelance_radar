@@ -132,25 +132,33 @@ void main() {
       });
     });
 
-    test('round-trips every day of 1404 without drift', () {
-      final start = jalaliToDateTime(1404, 1, 1);
-      final end = jalaliToDateTime(1405, 1, 1);
+    test('round-trips every day of the 1403 leap year without drift', () {
+      final start = jalaliToDateTime(1403, 1, 1);
+      final end = jalaliToDateTime(1404, 1, 1);
+      // The loop counts calendar days: comparing instants would lose one day
+      // whenever a DST transition shifts a local midnight by an hour (which is
+      // what happens on CI runners with TZ=Europe/*).
       var day = start;
       var count = 0;
       while (day.isBefore(end)) {
         final jalali = dateTimeToJalali(day);
         final back = jalaliToDateTime(jalali.year, jalali.month, jalali.day);
-        expect(back, day, reason: 'day ${day.toIso8601String()}');
-        day = day.add(const Duration(days: 1));
+        expect(
+          DateTime(back.year, back.month, back.day),
+          DateTime(day.year, day.month, day.day),
+          reason: 'day ${day.toIso8601String()}',
+        );
+        day = DateTime(day.year, day.month, day.day + 1);
         count++;
       }
-      // 1404 is a leap year => 366 days.
+      // 1403 (2024-03-20 .. 2025-03-20) is the leap year: 366 days.
       expect(count, 366);
     });
 
     test('formats Persian labels', () {
       final date = DateTime(2025, 12, 11, 8, 5);
       expect(formatJalaliNumeric(date), '1404/09/20');
+      expect(toPersianDigits(formatJalaliNumeric(date)), '۱۴۰۴/۰۹/۲۰');
       expect(formatJalaliLong(date), '20 آذر 1404');
       expect(toPersianDigits('1404/09/20'), '۱۴۰۴/۰۹/۲۰');
       expect(fromPersianDigits('۱۴۰۴'), '1404');

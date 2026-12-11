@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:html/dom.dart' as dom;
 import 'package:html/parser.dart' as html_parser;
 
+import '../base_scraper.dart';
+
 /// A project candidate recovered from machine readable markup
 /// (JSON-LD, Next.js `__NEXT_DATA__`, inline JSON blobs).
 class StructuredItem {
@@ -165,7 +167,9 @@ class StructuredData {
   static StructuredItem? _itemFromMap(Map<String, dynamic> map, String baseUrl) {
     var url = urlOf(map);
     if (url == null) return null;
-    final resolved = Uri.tryParse(baseUrl)?.resolve(url);
+    // A stray `%` in a href would throw "Illegal percent encoding"; the shared
+    // helper escapes it instead of dropping the item.
+    final resolved = Uri.tryParse(baseUrl)?.resolve(BaseScraper.resolveUrl(url, baseUrl) ?? url);
     if (resolved == null) return null;
     url = resolved.toString();
 

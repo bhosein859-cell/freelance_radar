@@ -588,11 +588,44 @@ abstract class BaseScraper {
     if (value.isEmpty || value.startsWith('#') || value.toLowerCase().startsWith('javascript:')) {
       return null;
     }
-    final resolved = Uri.tryParse(base)?.resolve(value);
+    final resolved = resolveUrl(value, base);
     if (resolved == null) return null;
-    if (resolved.scheme != 'http' && resolved.scheme != 'https') return null;
-    final url = resolved.toString();
-    return isNonProjectUrl(url) ? null : url;
+    return isNonProjectUrl(resolved) ? null : resolved;
+  }
+
+  /// Resolves [href] against [base] without ever throwing.
+  ///
+  /// `Uri.parse` rejects links with a stray `%` ("Illegal percent encoding"),
+  /// and a single broken href must not abort the whole page: the escaped
+  /// variant is tried first, then the raw one.
+  static String? resolveUrl(String href, String base) {
+    final value = href.trim();
+    if (value.isEmpty) return null;
+    final candidates = <String>{value, _escapePercent(value)};
+    for (final candidate in candidates) {
+      final resolved = Uri.tryParse(base)?.resolve(candidate);
+      if (resolved == null) continue;
+      if (resolved.scheme != 'http' && resolved.scheme != 'https') continue;
+      return resolved.toString();
+    }
+    return null;
+  }
+
+  /// Percent-encodes only the `%` characters that are not part of a valid
+  /// escape, leaving everything else (including Persian text) untouched.
+  static String _escapePercent(String input) {
+    final buffer = StringBuffer();
+    for (var index = 0; index < input.length; index++) {
+      final char = input[index];
+      if (char == '%') {
+        final rest = index + 2 < input.length ? input.substring(index + 1, index + 3) : '';
+        final isEscape = rest.length == 2 && RegExp(r'^[0-9A-Fa-f]{2}$').hasMatch(rest);
+        buffer.write(isEscape ? '%' : '%25');
+      } else {
+        buffer.write(char);
+      }
+    }
+    return buffer.toString();
   }
 
   /// First path segments / keywords that never identify a project detail page.

@@ -10,7 +10,12 @@ import 'package:freelance_radar/scrapers/ponisha_scraper.dart';
 void main() {
   group('Karlancer parse', () {
     final html = _karlancerHtml;
-    final projects = KarlancerScraper().parse(html, 'https://www.karlancer.com/search');
+    late List<FreelanceProject> projects;
+    // Parsed in setUpAll, not at group level: an exception during suite load is
+    // reported as "Failed to load" with no diagnosable message.
+    setUpAll(() {
+      projects = KarlancerScraper().parse(html, 'https://www.karlancer.com/search');
+    });
 
     test('finds cards, JSON-LD entries and __NEXT_DATA__ entries exactly once', () {
       final urls = projects.map((project) => project.url).toList();
@@ -66,7 +71,12 @@ void main() {
   });
 
   group('Ponisha parse', () {
-    final projects = PonishaScraper().parse(_ponishaHtml, 'https://ponisha.ir/search/projects');
+    late List<FreelanceProject> projects;
+    // Parsed in setUpAll, not at group level: an exception during suite
+    // load is reported as "Failed to load" with no diagnosable message.
+    setUpAll(() {
+      projects = PonishaScraper().parse(_ponishaHtml, 'https://ponisha.ir/search/projects');
+    });
 
     test('finds every distinct project id once', () {
       expect(projects, hasLength(3));
@@ -95,7 +105,12 @@ void main() {
   });
 
   group('Parscoders parse', () {
-    final projects = ParscodersScraper().parse(_parscodersHtml, 'https://parscoders.com/');
+    late List<FreelanceProject> projects;
+    // Parsed in setUpAll, not at group level: an exception during suite
+    // load is reported as "Failed to load" with no diagnosable message.
+    setUpAll(() {
+      projects = ParscodersScraper().parse(_parscodersHtml, 'https://parscoders.com/');
+    });
 
     test('finds projects and skips skill listing pages', () {
       expect(projects, hasLength(2));
