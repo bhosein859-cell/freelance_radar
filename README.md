@@ -1,38 +1,96 @@
 # رادار فریلنسر (Freelance Radar)
 
-اپلیکیشن شخصی Flutter برای گردآوری آگهی‌های پروژه از کارلنسر، پونیشا و پارس‌کدرز. پردازش و ذخیره‌سازی در خود دستگاه انجام می‌شود و این پروژه هیچ سرور یا حساب کاربری اختصاصی ندارد.
+اپلیکیشن شخصی Flutter برای گردآوری آگهی‌های پروژه از **کارلنسر**، **پونیشا** و **پارس‌کدرز**.
+پردازش و ذخیره‌سازی کامل روی دستگاه انجام می‌شود؛ این پروژه هیچ سرور، حساب کاربری یا بک‌اند اختصاصی ندارد.
 
 ## امکانات
 
-- دریافت آگهی‌ها به‌صورت مستقیم با درخواست HTTP از برنامهٔ Android یا Windows
-- استخراج عنوان، توضیحات کوتاه، نشانی، نام پلتفرم و بودجهٔ احتمالی از HTML صفحات
-- جست‌وجوی محلی براساس واژه‌های کلیدی و فیلتر پلتفرم
-- ذخیرهٔ آگهی‌های دیده‌شده/علاقه‌مند و تنظیمات در `shared_preferences`
-- بازکردن صفحهٔ اصلی پروژه در مرورگر خارجی
-- رابط راست‌به‌چپ فارسی
+- دریافت مستقیم آگهی‌ها با درخواست HTTP از برنامهٔ Android یا Windows (بدون واسط)
+- استخراج عنوان، توضیح کوتاه، بودجهٔ احتمالی، مهارت‌ها، تعداد پیشنهاد و زمان انتشار
+- تاریخ‌های شمسی و عبارت‌های نسبی («۳ ساعت پیش») به تاریخ میلادی نرمال می‌شوند تا فهرست بر اساس زمان مرتب شود
+- جست‌وجوی محلی روی نتایج + امکان دریافت از منابع با یک واژهٔ کلیدی
+- ذخیرهٔ پروژه‌ها روی دستگاه (نمایش آفلاین) و ذخیرهٔ وضعیت علاقه‌مندی/دیده‌شده
+- صفحهٔ **وضعیت منابع**: برای هر منبع، نتیجهٔ آخرین بررسی، کد HTTP، پیام فارسی دقیق و جزئیات فنی
+- رابط راست‌به‌چپ فارسی با تاریخ شمسی
+
+## اصل طلایی: هیچ دادهٔ ساختگی
+
+اگر سایتی خطا بدهد، زمان‌بندی تمام شود، یا با Cloudflare / آروان‌کلاد / CAPTCHA مسدود کند:
+
+- فهرست پروژه‌های آن منبع **خالی** برمی‌گردد،
+- یک `ScrapeResult` با `errorMessage` فارسی و `statusCode` واقعی ساخته می‌شود،
+- هرگز پروژهٔ نمونه/ساختگی/هاردکد نمایش داده نمی‌شود.
 
 ## ساختار
 
-- `lib/scrapers/`: درخواست‌ها و استخراج DOM؛ هر پلتفرم scraper مستقل دارد.
-- `lib/services/aggregator_service.dart`: جمع‌آوری هم‌زمان و حذف موارد تکراری.
-- `lib/services/storage_service.dart`: نگه‌داری محلی واژه‌ها، تنظیمات و وضعیت‌ها.
-- `lib/screens/`: صفحهٔ فهرست و تنظیمات.
-- `.github/workflows/build.yml`: ساخت خودکار APK و بستهٔ قابل اجرای Windows.
+```
+lib/
+├── main.dart
+├── models/project_model.dart          # FreelanceProject (+ alias ProjectModel)
+├── scrapers/
+│   ├── base_scraper.dart              # زیرساخت مشترک: Dio، تلاش مجدد، تشخیص ضدربات، کمکی‌های DOM
+│   ├── scrape_result.dart             # ScrapeResult + ScrapeStatus
+│   ├── karlancer_scraper.dart         # پارسر اختصاصی کارلنسر
+│   ├── ponisha_scraper.dart           # پارسر اختصاصی پونیشا
+│   ├── parscoders_scraper.dart        # پارسر اختصاصی پارس‌کدرز
+│   ├── scrapers.dart                  # barrel file
+│   └── support/structured_data.dart   # JSON-LD و __NEXT_DATA__
+├── services/
+│   ├── aggregator_service.dart        # اجرای هم‌زمان، ادغام، حذف تکراری، خطای جزئی
+│   └── storage_service.dart           # shared_preferences
+├── screens/                           # فهرست، تنظیمات، وضعیت منابع
+└── utils/
+    ├── jalali_date.dart               # تبدیل دقیق شمسی ↔ میلادی
+    └── text_utils.dart                # پاک‌سازی متن، بودجه، تاریخ
+```
 
-## نکات مهم دربارهٔ scraping
+### `BaseScraper` فقط زیرساخت است
 
-پلتفرم‌ها ممکن است ساختار HTML، مسیر آگهی‌ها، محدودیت نرخ، ضدربات یا نیازمندی ورود به حساب را تغییر دهند. استخراج‌گرها عمداً بر پایهٔ چند الگوی عمومی HTML کار می‌کنند و برای نصب شخصی ممکن است لازم باشد selectorها و نشانی‌های جست‌وجو در فایل‌های `lib/scrapers/*_scraper.dart` مطابق نسخهٔ فعلی سایت تنظیم شوند. برنامه در صورت خطای یک منبع، منابع دیگر را همچنان نمایش می‌دهد. رعایت شرایط استفاده و محدودیت درخواست هر وب‌سایت بر عهدهٔ کاربر است.
+`BaseScraper` هیچ منطق مخصوص یک سایت ندارد. مسئولیت‌های آن:
 
-این برنامه HTML صفحه‌های عمومی را در دستگاه کاربر دریافت می‌کند؛ داده‌ای به backend این پروژه ارسال نمی‌شود. درخواست‌ها همچنان به خود وب‌سایت‌های انتخاب‌شده می‌روند و آن سایت‌ها ممکن است سیاست‌ها و لاگ‌های مستقل خود را داشته باشند.
+- کلاینت `Dio` با تایماوت، هدرهای مرورگر و تلاش مجدد کنترل‌شده (فقط برای تایم‌اوت، ۵xx، ۴۲۹)
+- تأخیر بین درخواست‌ها به یک دامنه (ادب در برابر منابع)
+- تشخیص چالش ضدربات (Cloudflare، ArvanCloud، CAPTCHA، چالش جاوااسکریپت)
+- نگاشت خطا به `ScrapeStatus` با پیام فارسی و کد HTTP
+- کمک‌های DOM: `queryAll` (مقاوم به selector نامعتبر)، `isHiddenElement`، `visibleText`، `makeProject` با شناسهٔ پایدار
 
-## اجرای محلی
+هر اسکریپر سایت (`karlancer`، `ponisha`، `parscoders`) فقط `parse` مخصوص خودش را دارد و از چند استراتژی استفاده می‌کند:
 
-نیازمند Flutter stable و Android SDK برای APK، یا Visual Studio با workload «Desktop development with C++» برای Windows است.
+1. **لنگرهای واقعی پروژه**: الگوی مسیر مخصوص هر سایت
+   - کارلنسر: `/projects/<slug>-<publicId>` با شناسهٔ ۱۲ کاراکتری در انتها
+   - پونیشا: `/project/<numericId>/...`
+   - پارس‌کدرز: `/project/<numericId>/...`
+2. **کارت‌های معنایی**: بالاترین `<article>`/`<li>`/`<tr>` یا کلاس‌های `card`/`project` حاوی لنگر
+3. **دادهٔ ساخت‌یافته**: JSON-LD (`ItemList`/`Product`/`JobPosting`) و `__NEXT_DATA__`
+4. **استخراج فیلدها**: بودجه، تاریخ (`<time datetime>`، تاریخ شمسی، «x روز پیش»)، مهارت‌ها و تعداد پیشنهاد
+
+اگر هیچ‌کدام نتیجه نداد و صفحه هم پیام «نتیجه‌ای یافت نشد» نداشت، `ScrapeParseException` پرتاب می‌شود که به `ScrapeStatus.parseError` با پیام «ساختار صفحهٔ … شناسایی نشد» تبدیل می‌شود؛ این حالت هم بدون دادهٔ ساختگی است.
+
+### `ScrapeResult`
+
+```dart
+class ScrapeResult {
+  final String sourceName;
+  final List<FreelanceProject> projects;
+  final int? statusCode;
+  final String? errorMessage;   // پیام فارسی دقیق در صورت خطا
+  final String? debugDetails;    // جزئیات فنی کوتاه
+  final DateTime timestamp;
+  // به‌همراه: sourceKey, status (ScrapeStatus), elapsed, attemptedUrls
+}
+```
+
+`ScrapeStatus` بین «سایت واقعاً نتیجه‌ای نداشت» (`empty`) و خطاهای واقعی (`blocked`، `rateLimited`، `notFound`، `forbidden`، `serverError`، `timeout`، `networkError`، `parseError`) تفکیک می‌کند. در حالت خطا `projects` همیشه خالی است.
+
+## نصب و اجرا
+
+نیازمند Flutter stable و Android SDK برای APK، یا Visual Studio با workload «Desktop development with C++» برای Windows.
 
 ```bash
-# چون پوشه‌های پلتفرم در این مخزن نگه‌داری نمی‌شوند، یک‌بار فایل‌های لازم را بسازید:
 flutter create . --platforms=android,windows
 flutter pub get
+flutter analyze
+flutter test
 flutter run -d <device>
 flutter build apk --release
 flutter build windows --release
@@ -40,11 +98,37 @@ flutter build windows --release
 
 برای Windows، فایل اجرایی به‌تنهایی کافی نیست؛ کل محتوای پوشهٔ `build/windows/x64/runner/Release` لازم است. CI این پوشه را به شکل `freelance-radar-windows-x64.zip` بسته‌بندی می‌کند.
 
-## خروجی‌های CI
+## خروجی‌های CI (`.github/workflows/build.yml`)
 
-Workflow با push به شاخهٔ `main` یا اجرای دستی (`workflow_dispatch`) دو artifact بارگذاری می‌کند:
+Workflow با push به `main`، pull request یا اجرای دستی دو artifact بارگذاری می‌کند:
 
-1. `freelance-radar-android-apk` — فایل APK انتشار Android
-2. `freelance-radar-windows-x64` — ZIP شامل EXE و کتابخانه‌های runtime لازم برای اجرای برنامه
+1. `freelance-radar-android-apk` — APK انتشار Android
+2. `freelance-radar-windows-x64` — ZIP شامل EXE و کتابخانه‌های runtime
 
-اگر پوشهٔ پلتفرم مربوطه در مخزن وجود نداشته باشد، CI پیش از `flutter pub get` با `flutter create . --platforms=android` یا `flutter create . --platforms=windows` آن را ایجاد می‌کند.
+### دو باگ حیاتی Android که در CI اصلاح می‌شوند
+
+پوشه‌های پلتفرم در مخزن نگه‌داری نمی‌شوند و CI آن‌ها را با `flutter create . --platforms=android` می‌سازد. فایل `android/app/src/main/AndroidManifest.xml` که تولید می‌شود دو کمبود دارد که فقط در نسخهٔ release خود را نشان می‌دهند:
+
+| مشکل | نتیجه | اصلاح در workflow |
+| --- | --- | --- |
+| `android.permission.INTERNET` فقط به manifest های debug/profile اضافه می‌شود | در APK انتشار هیچ درخواست شبکه‌ای کار نمی‌کند و همهٔ منابع خطای شبکه می‌دهند | افزودن `<uses-permission android:name="android.permission.INTERNET"/>` |
+| از Android 11 (API 30) به بعد package visibility محدود شده است | `url_launcher` نمی‌تواند پیوند `https` پروژه را در مرورگر باز کند | افزودن `<queries><intent><action android:name="android.intent.action.VIEW"/><data android:scheme="https"/></intent></queries>` |
+
+مرحلهٔ **Inject INTERNET permission and https <queries> into release manifest** بلافاصله پس از ساخت پوشهٔ `android/` و پیش از `flutter build apk --release` اجرا می‌شود. این مرحله:
+
+- idempotent است (اجرای دوباره گرهٔ تکراری نمی‌سازد؛ وجود `<queries>` موجود مثل `PROCESS_TEXT` را حفظ می‌کند)،
+- سپس مرحلهٔ **Verify** با `grep` بررسی می‌کند هر دو مورد واقعاً در فایل هستند و در غیر این صورت build را با خطا متوقف می‌کند.
+
+## تست‌ها
+
+`flutter test` شامل:
+
+- `test/text_utils_test.dart`: پاک‌سازی متن، تشخیص بودجه، تاریخ‌های نسبی/مطلق و تبدیل شمسی↔میلادی (شامل رفت‌وبرگشت کامل سال ۱۴۰۴)
+- `test/parser_test.dart`: پارس HTML نمونهٔ هر سه سایت (کارت دسکتاپ، کارت موبایل، JSON-LD، `__NEXT_DATA__`) و رد کردن لینک‌های ناوبری
+- `test/scraper_test.dart`: نگاشت خطاها (Cloudflare، آروان‌کلاد، ۴۰۴، ۴۲۹، ۵۰۰، قطع اتصال، قالب ناشناخته) با آداپتور HTTP جعلی — بدون هیچ درخواست واقعی
+
+## نکته‌های حقوقی و نگه‌داری
+
+- پلتفرم‌ها ممکن است ساختار HTML، مسیر آگهی‌ها یا سیاست ضدربات خود را تغییر دهند. در این حالت برنامه به‌جای دادهٔ اشتباه، خطای شفاف نشان می‌دهد؛ برای به‌روزرسانی، selectorها و الگوهای مسیر در `lib/scrapers/*_scraper.dart` را با نسخهٔ فعلی سایت هماهنگ کنید.
+- رعایت شرایط استفاده و محدودیت نرخ درخواست هر وب‌سایت بر عهدهٔ کاربر است. برنامه درخواست‌ها را با تأخیر و بدون موازی‌سازی سنگین ارسال می‌کند.
+- داده‌ای به سرور این پروژه ارسال نمی‌شود؛ درخواست‌ها فقط به همان سه سایت مقصد می‌روند.
