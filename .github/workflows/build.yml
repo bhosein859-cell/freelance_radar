@@ -168,10 +168,26 @@ jobs:
           }
 
       - name: Run tests
-        run: flutter test --reporter expanded
+        run: |
+          set +e
+          flutter test 2>&1 | tee test.log
+          status=${PIPESTATUS[0]}
+          python3 .github/scripts/report_test_failures.py test.log
+          exit $status
 
       - name: Build release APK
         run: flutter build apk --release
+
+      - name: Upload build logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-logs-android
+          path: |
+            analyze.log
+            test.log
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
@@ -183,7 +199,9 @@ jobs:
 
   windows:
     name: Windows release EXE bundle
-    runs-on: windows-latest
+    # Pinned instead of `windows-latest`: the newest image intermittently fails
+    # the flutter-action shell bootstrap with exit code 127.
+    runs-on: windows-2022
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -216,7 +234,12 @@ jobs:
           }
 
       - name: Run tests
-        run: flutter test --reporter expanded
+        shell: pwsh
+        run: |
+          flutter test 2>&1 | Tee-Object -FilePath test.log
+          $status = $LASTEXITCODE
+          python .github/scripts/report_test_failures.py test.log
+          exit $status
 
       - name: Build release Windows app
         run: flutter build windows --release
@@ -233,6 +256,17 @@ jobs:
           }
           Compress-Archive -Path "$releaseDir/*" -DestinationPath 'build/freelance-radar-windows-x64.zip' -Force
           Get-ChildItem build/freelance-radar-windows-x64.zip | Format-List Name,Length
+
+      - name: Upload build logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-logs-windows
+          path: |
+            analyze.log
+            test.log
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Upload Windows ZIP
         uses: actions/upload-artifact@v4
