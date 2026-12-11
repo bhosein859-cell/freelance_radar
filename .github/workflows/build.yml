@@ -206,27 +206,32 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      # The action's shell bootstrap has failed intermittently with exit 127 on
-      # fresh Windows images; a single retry makes the job deterministic.
-      - name: Set up Flutter
-        id: flutter_setup
-        continue-on-error: true
-        uses: subosito/flutter-action@v2
-        with:
-          channel: ${{ env.FLUTTER_CHANNEL }}
-          cache: true
-
-      - name: Retry Flutter setup
-        if: steps.flutter_setup.outcome == 'failure'
-        uses: subosito/flutter-action@v2
-        with:
-          channel: ${{ env.FLUTTER_CHANNEL }}
-          cache: true
-
-      - name: Show toolchain versions
+      # The marketplace action's bootstrap keeps failing with exit 127 on this
+      # image, so the SDK is installed directly from the official release
+      # channel: the version is resolved from releases_windows.json (never
+      # hardcoded) and any failure is reported as an annotation.
+      - name: Install Flutter SDK
+        shell: pwsh
         run: |
-          flutter --version
-          dart --version
+          $ErrorActionPreference = 'Stop'
+          try {
+            $meta = Invoke-RestMethod -Uri 'https://storage.googleapis.com/flutter_infra_release/releases/releases_windows.json'
+            $stableHash = $meta.current_release.stable
+            $release = $meta.releases | Where-Object { $_.hash -eq $stableHash } | Select-Object -First 1
+            if (-not $release) { throw 'stable release missing from releases_windows.json' }
+            $url = "$($meta.base_url)/$($release.archive)"
+            Write-Host "Flutter SDK: $($release.version) -> $url"
+            $zip = Join-Path $env:RUNNER_TEMP 'flutter.zip'
+            curl.exe -fL --retry 3 --retry-delay 5 -o $zip $url
+            if ($LASTEXITCODE -ne 0) { throw "curl exited with $($LASTEXITCODE)" }
+            Expand-Archive -Path $zip -DestinationPath 'C:\' -Force
+            'C:\flutter\bin' | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+            & 'C:\flutter\bin\flutter.bat' --version
+            if ($LASTEXITCODE -ne 0) { throw "flutter --version exited with $($LASTEXITCODE)" }
+          } catch {
+            Write-Host "::error::Flutter SDK setup failed: $($_.Exception.Message)"
+            throw
+          }
 
       - name: Create Windows platform files when missing
         shell: pwsh
