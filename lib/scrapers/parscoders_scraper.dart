@@ -144,6 +144,10 @@ class ParscodersScraper extends BaseScraper {
           url: resolved,
           description: StructuredData.descriptionOf(map) ?? '',
           budget: _budgetFromMap(map),
+          // Embedded payloads carry machine dates and proposal counters, which
+          // are far more reliable than parsing them back out of card text.
+          postedAt: TextUtils.parseAnyDate(_dateFromMap(map)),
+          proposalCount: _proposalCountFromMap(map),
         ),
       );
     }

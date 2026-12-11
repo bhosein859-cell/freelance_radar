@@ -568,9 +568,6 @@ class _StubScraper extends BaseScraper {
 
   @override
   List<FreelanceProject> parse(String html, String pageUrl) => const <FreelanceProject>[];
-
-  @override
-  Future<ScrapeResult> fetch({String? keyword}) async => _build();
 }
 
 /// Verifies that every failure path is reported honestly: correct status,

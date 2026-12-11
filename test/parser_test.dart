@@ -4,7 +4,6 @@ import 'package:freelance_radar/models/project_model.dart';
 import 'package:freelance_radar/scrapers/karlancer_scraper.dart';
 import 'package:freelance_radar/scrapers/parscoders_scraper.dart';
 import 'package:freelance_radar/scrapers/ponisha_scraper.dart';
-import 'package:freelance_radar/scrapers/base_scraper.dart';
 
 /// Fixture driven tests: every HTML sample imitates markup the real sites
 /// have produced (desktop cards, mobile cards, JSON-LD, `__NEXT_DATA__`).

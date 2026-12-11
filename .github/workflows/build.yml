@@ -160,6 +160,13 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
+      # `flutter create` drops its sample test (which references the template's
+      # MyApp and an Android-only material import) into test/. It is not ours
+      # and must not gate the build, so it is removed before analyze/test.
+      - name: Drop generated template test
+        shell: bash
+        run: rm -f test/widget_test.dart
+
       - name: Analyze
         run: |
           flutter analyze --no-pub 2>&1 | tee analyze.log || {
@@ -244,6 +251,13 @@ jobs:
 
       - name: Install dependencies
         run: flutter pub get
+
+      # `flutter create` drops its sample test (which references the template's
+      # MyApp and an Android-only material import) into test/. It is not ours
+      # and must not gate the build, so it is removed before analyze/test.
+      - name: Drop generated template test
+        shell: bash
+        run: rm -f test/widget_test.dart
 
       - name: Analyze
         shell: pwsh
