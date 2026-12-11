@@ -418,11 +418,15 @@ abstract class BaseScraper {
           debug: 'cancelled url=$url',
         );
       case DioExceptionType.unknown:
+      default:
+        // `default` is required: dio keeps adding enum values (e.g.
+        // `transformTimeout` in 5.11), and a non-exhaustive switch is a
+        // compile error that would break the build on every dio bump.
         return _AttemptFailure(
           status: ScrapeStatus.networkError,
           statusCode: status,
           message: 'ارتباط با $platform ناموفق بود.',
-          debug: '${error.runtimeType} inner=${inner.isEmpty ? '-' : inner} url=$url',
+          debug: '${error.type.name} inner=${inner.isEmpty ? '-' : inner} url=$url',
         );
     }
   }

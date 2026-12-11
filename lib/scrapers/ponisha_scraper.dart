@@ -110,7 +110,7 @@ class PonishaScraper extends BaseScraper {
       if (id == null) continue;
       final card = _enclosingCard(anchor);
       if (card == null) continue;
-      final project = _projectFrom(anchor, card, resolved);
+      final project = _projectFrom(anchor, card, resolved, id);
       if (project == null) continue;
       // Prefer the card that yielded the most information.
       final existing = found[id];
