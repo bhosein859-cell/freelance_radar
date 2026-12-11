@@ -161,10 +161,10 @@ jobs:
         run: flutter pub get
 
       - name: Analyze
-        run: flutter analyze --no-fatal-infos
+        run: flutter analyze
 
       - name: Run tests
-        run: flutter test
+        run: flutter test --reporter expanded
 
       - name: Build release APK
         run: flutter build apk --release
@@ -203,10 +203,10 @@ jobs:
         run: flutter pub get
 
       - name: Analyze
-        run: flutter analyze --no-fatal-infos
+        run: flutter analyze
 
       - name: Run tests
-        run: flutter test
+        run: flutter test --reporter expanded
 
       - name: Build release Windows app
         run: flutter build windows --release
@@ -214,9 +214,15 @@ jobs:
       - name: Zip Windows release bundle
         shell: pwsh
         run: |
+          # The .exe alone cannot run: it needs the DLLs and the data/ folder
+          # next to it, so the whole Release directory is archived.
           $releaseDir = 'build/windows/x64/runner/Release'
           if (-not (Test-Path $releaseDir)) { throw "Release directory not found: $releaseDir" }
+          if (-not (Test-Path (Join-Path $releaseDir 'freelance_radar.exe'))) {
+            throw "freelance_radar.exe missing from $releaseDir"
+          }
           Compress-Archive -Path "$releaseDir/*" -DestinationPath 'build/freelance-radar-windows-x64.zip' -Force
+          Get-ChildItem build/freelance-radar-windows-x64.zip | Format-List Name,Length
 
       - name: Upload Windows ZIP
         uses: actions/upload-artifact@v4

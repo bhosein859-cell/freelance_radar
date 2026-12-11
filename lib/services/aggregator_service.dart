@@ -75,6 +75,7 @@ class AggregatorService {
   Future<AggregationResult> fetchAll({
     String? keyword,
     List<String>? platforms,
+    Set<String> knownIds = const <String>{},
   }) async {
     final started = DateTime.now();
     final keywordTrimmed = keyword?.trim() ?? '';
@@ -110,7 +111,9 @@ class AggregatorService {
     await Future.wait(batches);
 
     // Preserve the configured source order for a stable UI.
-    results.sort((a, b) => availableKeys.indexOf(a.sourceKey).compareTo(availableKeys.indexOf(b.sourceKey)));
+    results.sort(
+      (a, b) => availableKeys.indexOf(a.sourceKey).compareTo(availableKeys.indexOf(b.sourceKey)),
+    );
 
     final projects = <FreelanceProject>[];
     final seenUrls = <String>{};
@@ -121,9 +124,15 @@ class AggregatorService {
       if (result.hasError) errors[result.sourceName] = result.errorMessage!;
       for (final project in result.projects) {
         if (seenUrls.contains(project.url) || seenIds.contains(project.id)) continue;
+        // Final safety net: never surface a navigation/legal URL even if a
+        // parser regressed (see BaseScraper.isNonProjectUrl).
+        final veto = result.urlFilter;
+        if (veto != null && veto(project.url)) continue;
         seenUrls.add(project.url);
         seenIds.add(project.id);
-        projects.add(project);
+        projects.add(project.isNew
+            ? project
+            : project.copyWith(isNew: !knownIds.contains(project.id)));
       }
     }
 
@@ -152,20 +161,23 @@ class AggregatorService {
           debugDetails: 'aggregator timeout ${perSourceTimeout.inSeconds}s',
         );
       });
-      if (keyword.isEmpty || scraper.supportsServerSearch || !result.isSuccess) {
+      if (keyword.isEmpty || !result.isSuccess) {
         return result;
       }
-      // The source has no GET search endpoint: apply the keyword locally.
+      if (scraper.supportsServerSearch) {
+        // Keep whatever the server returned, but make sure at least one match
+        // exists. Some listings ignore an unknown query parameter, and in that
+        // case showing 100 unrelated projects for a narrow search is worse
+        // than filtering locally.
+        final serverFiltered = _filterByKeyword(result.projects, keyword);
+        if (serverFiltered.length < result.projects.length / 2) {
+          return _withProjects(result, serverFiltered, 'keyword filtered locally');
+        }
+        return result;
+      }
+      // No GET search endpoint: apply the keyword locally.
       final filtered = _filterByKeyword(result.projects, keyword);
-      return ScrapeResult.successful(
-        sourceName: result.sourceName,
-        sourceKey: result.sourceKey,
-        projects: filtered,
-        statusCode: result.statusCode,
-        debugDetails: '${result.debugDetails}; client-side keyword filter',
-        elapsed: result.elapsed,
-        attemptedUrls: result.attemptedUrls,
-      );
+      return _withProjects(result, filtered, 'client-side keyword filter');
     } catch (error, stack) {
       // Never let one source break the refresh: surface a Persian message
       // with the exception type, and keep the stack for the diagnostics sheet.
@@ -179,6 +191,19 @@ class AggregatorService {
       );
     }
   }
+
+  /// Returns [result] with a different project list, preserving metadata.
+  ScrapeResult _withProjects(ScrapeResult result, List<FreelanceProject> projects, String note) =>
+      ScrapeResult.successful(
+        sourceName: result.sourceName,
+        sourceKey: result.sourceKey,
+        projects: projects,
+        statusCode: result.statusCode,
+        debugDetails: '${result.debugDetails ?? '-'}; $note',
+        elapsed: result.elapsed,
+        attemptedUrls: result.attemptedUrls,
+        urlFilter: result.urlFilter,
+      );
 
   List<FreelanceProject> _filterByKeyword(List<FreelanceProject> projects, String keyword) {
     final needles = keyword

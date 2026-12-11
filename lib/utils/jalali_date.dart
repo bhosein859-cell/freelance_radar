@@ -186,3 +186,39 @@ String fromPersianDigits(String input) {
   }
   return buffer.toString();
 }
+
+/// Human friendly relative time in Persian, e.g. «۵ دقیقه پیش».
+///
+/// Falls back to the Jalali date for anything older than a month, so the
+/// label never becomes something like «۳ ماه پیش» when an exact date is
+/// more useful.
+String formatRelativePersian(DateTime time, {DateTime? now}) {
+  final reference = now ?? DateTime.now();
+  final local = time.toLocal();
+  final diff = reference.difference(local);
+
+  if (diff.isNegative) {
+    // Slightly in the future (clock skew): treat as "just now".
+    return 'همین حالا';
+  }
+  if (diff.inSeconds < 60) return 'همین حالا';
+  if (diff.inMinutes < 60) {
+    return '${toPersianDigits('${diff.inMinutes}')} دقیقه پیش';
+  }
+  if (diff.inHours < 24) {
+    return '${toPersianDigits('${diff.inHours}')} ساعت پیش';
+  }
+  if (diff.inDays == 1) return 'دیروز';
+  if (diff.inDays < 30) {
+    return '${toPersianDigits('${diff.inDays}')} روز پیش';
+  }
+  return toPersianDigits(formatJalaliLong(local));
+}
+
+/// Combined label for the «آخرین بررسی» line: relative time plus the exact
+/// Jalali timestamp, e.g. «۵ دقیقه پیش (۱۴۰۴/۰۹/۲۰ ۱۴:۳۰)».
+String formatLastRefresh(DateTime time, {DateTime? now}) {
+  final relative = formatRelativePersian(time, now: now);
+  final exact = toPersianDigits(formatJalaliNumeric(time, withTime: true));
+  return '$relative ($exact)';
+}

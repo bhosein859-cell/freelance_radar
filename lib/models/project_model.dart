@@ -15,6 +15,7 @@ class FreelanceProject {
     this.postedAt,
     this.skills = const <String>[],
     this.proposalCount,
+    this.isNew = false,
   });
 
   /// Stable identifier derived from the canonical project URL.
@@ -41,6 +42,10 @@ class FreelanceProject {
 
   final List<String> skills;
   final int? proposalCount;
+
+  /// `true` when this project was first seen during the latest refresh.
+  /// Purely presentational: it is not persisted (see `toJson`).
+  final bool isNew;
 
   bool get hasBudget => budget != null && budget!.trim().isNotEmpty;
 
@@ -90,6 +95,7 @@ class FreelanceProject {
     DateTime? postedAt,
     List<String>? skills,
     int? proposalCount,
+    bool? isNew,
   }) =>
       FreelanceProject(
         id: id ?? this.id,
@@ -102,6 +108,7 @@ class FreelanceProject {
         postedAt: postedAt ?? this.postedAt,
         skills: skills ?? this.skills,
         proposalCount: proposalCount ?? this.proposalCount,
+        isNew: isNew ?? this.isNew,
       );
 
   @override

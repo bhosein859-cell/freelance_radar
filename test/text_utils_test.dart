@@ -86,6 +86,34 @@ void main() {
     });
   });
 
+  group('formatAmount', () {
+    test('groups thousands with Persian digits', () {
+      expect(TextUtils.formatAmount(2500000), '۲,۵۰۰,۰۰۰ تومان');
+      expect(TextUtils.formatAmount(900), isNull);
+      expect(TextUtils.formatAmount(null), isNull);
+    });
+  });
+
+  group('relative time labels', () {
+    test('formatRelativePersian covers minutes, hours, days and dates', () {
+      final now = DateTime(2025, 12, 11, 12);
+      expect(formatRelativePersian(now.subtract(const Duration(seconds: 20)), now: now), 'همین حالا');
+      expect(formatRelativePersian(now.subtract(const Duration(minutes: 5)), now: now), '۵ دقیقه پیش');
+      expect(formatRelativePersian(now.subtract(const Duration(hours: 3)), now: now), '۳ ساعت پیش');
+      expect(formatRelativePersian(now.subtract(const Duration(days: 1)), now: now), 'دیروز');
+      expect(formatRelativePersian(now.subtract(const Duration(days: 4)), now: now), '۴ روز پیش');
+      // Older than a month falls back to the Jalali date.
+      expect(formatRelativePersian(DateTime(2024, 3, 20), now: now), contains('فروردین'));
+    });
+
+    test('formatLastRefresh combines relative and exact Jalali time', () {
+      final now = DateTime(2025, 12, 11, 12);
+      final label = formatLastRefresh(now.subtract(const Duration(minutes: 5)), now: now);
+      expect(label, startsWith('۵ دقیقه پیش'));
+      expect(label, contains('۱۴۰۴/۰۹/۲۰'));
+    });
+  });
+
   group('Jalali conversion', () {
     test('known Jalali/Gregorian pairs', () {
       final pairs = <String, DateTime>{

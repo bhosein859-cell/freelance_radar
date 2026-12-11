@@ -1,11 +1,17 @@
 name: freelance_radar
 description: رادار فریلنسر؛ گردآورندهٔ محلی پروژه‌های فریلنسری ایرانی
 publish_to: 'none'
-version: 1.1.0+2
+version: 1.2.0+3
 
 environment:
-  sdk: '>=3.22.0 <4.0.0'
-  flutter: '>=3.22.0'
+  # `sdk` is the *Dart* SDK constraint. The previous `>=3.22.0` value was a
+  # Flutter version number and made `flutter pub get` fail with
+  # "requires SDK version >=3.22.0 <4.0.0". Dart 3.4 is enough for everything
+  # this project uses (records, patterns, sealed classes, switch expressions).
+  sdk: '>=3.4.0 <4.0.0'
+  # `flutter` is the Flutter SDK constraint. 3.27 is the first release with
+  # `Color.withValues`, which replaces the deprecated `withOpacity`.
+  flutter: '>=3.27.0'
 
 dependencies:
   flutter:
@@ -22,7 +28,6 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^5.0.0
-  test: ^1.25.8
 
 flutter:
   uses-material-design: true

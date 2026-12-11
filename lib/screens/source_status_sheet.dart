@@ -114,8 +114,8 @@ class SourceStatusSheet extends StatelessWidget {
                           return Container(
                             decoration: BoxDecoration(
                               borderRadius: BorderRadius.circular(16),
-                              border: Border.all(color: color.withOpacity(.35)),
-                              color: color.withOpacity(.05),
+                              border: Border.all(color: color.withValues(alpha: .35)),
+                              color: color.withValues(alpha: .06),
                             ),
                             padding: const EdgeInsets.all(14),
                             child: Column(
@@ -132,7 +132,7 @@ class SourceStatusSheet extends StatelessWidget {
                                     Container(
                                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                                       decoration: BoxDecoration(
-                                        color: color.withOpacity(.12),
+                                        color: color.withValues(alpha: .14),
                                         borderRadius: BorderRadius.circular(20),
                                       ),
                                       child: Text(result.status.persianLabel,

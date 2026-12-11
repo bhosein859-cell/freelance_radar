@@ -23,16 +23,23 @@ class ParscodersScraper extends BaseScraper {
     super.maxAttempts,
     super.minInterval,
     super.requestTimeout,
+    bool supportsServerSearch = true,
   }) : super(
           platform: 'پارس‌کدرز',
           sourceKey: 'parscoders',
-          // Search is a POST form, so the keyword is applied client side.
-          supportsServerSearch: false,
+          // The listing page performs a GET search via `?search=`.
+          supportsServerSearch: supportsServerSearch,
           seedUrls: const <String>[
+            // Public JSON/AJAX fragment used by the listing page's infinite
+            // scroll: 25 cards per page, no login required.
+            'https://parscoders.com/project/ajax/project-search?page=1',
             'https://parscoders.com/',
-            'https://parscoders.com/project/list',
           ],
         );
+
+  /// The advanced form is a POST, but the plain listing accepts `?search=`.
+  @override
+  String get keywordParameter => 'search';
 
   static final RegExp _projectPath = RegExp(
     r'^/project/(?:view/)?(\d{3,9})(?:/|$)',
@@ -67,17 +74,13 @@ class ParscodersScraper extends BaseScraper {
     '[class*="skill"]',
   ];
 
-  /// Search on parscoders is a POST endpoint, so keyword filtering is applied
-  /// client side by the aggregator after a plain listing fetch. Keeping the
-  /// listing URL clean avoids triggering the "exact title" search mode.
-  @override
-  List<String> buildListingUrls({String? keyword}) => seedUrls;
-
 
   bool isProjectUrl(String url) {
     final uri = Uri.tryParse(url);
     if (uri == null || !uri.host.contains('parscoders.com')) return false;
+    // Listing surfaces: skill pages and the AJAX fragment are not projects.
     if (uri.path.startsWith('/project/skills')) return false;
+    if (uri.path.startsWith('/project/ajax')) return false;
     return _projectPath.hasMatch(uri.path);
   }
 
@@ -146,7 +149,7 @@ class ParscodersScraper extends BaseScraper {
     }
 
     if (found.isEmpty) {
-      if (_looksLikeEmptyResult(document)) return const <FreelanceProject>[];
+      if (hasEmptyResultMarker(document)) return const <FreelanceProject>[];
       throw const ScrapeParseException(
         'no parscoders link matched /project/<numeric id>',
         details: 'checked anchors, JSON-LD and embedded JSON',
@@ -285,18 +288,6 @@ class ParscodersScraper extends BaseScraper {
       (project.postedAt != null ? 20 : 0) +
       project.skills.length * 5;
 
-  bool _looksLikeEmptyResult(dom.Document document) {
-    final text = TextUtils.collapse(document.body?.text).toLowerCase();
-    if (text.isEmpty) return false;
-    return TextUtils.containsAny(text, <String>[
-      'پروژه‌ای یافت نشد',
-      'پروژه ای یافت نشد',
-      'نتیجه‌ای یافت نشد',
-      'نتیجه ای یافت نشد',
-      'موردی یافت نشد',
-      'پروژه‌ای پیدا نشد',
-    ]);
-  }
 
   /// Reads `proposals_count` style keys shared by all three payloads.
   int? _proposalCountFromMap(Map<String, dynamic> map) {

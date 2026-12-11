@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../services/storage_service.dart';
 
+/// Settings are persisted the moment they change, so there is deliberately
+/// no «ذخیره تنظیمات» button and no confirmation SnackBar on every toggle.
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key, required this.storage});
 
@@ -39,25 +41,25 @@ class _SettingsScreenState extends State<SettingsScreen> {
     });
   }
 
-  Future<void> _save() async {
-    await Future.wait(<Future<void>>[
-      widget.storage.savePlatforms(_platforms),
-      widget.storage.saveKeywords(_keywords),
-    ]);
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('تنظیمات ذخیره شد')),
-    );
+  Future<void> _setPlatform(String name, bool value) async {
+    setState(() => _platforms[name] = value);
+    await widget.storage.savePlatforms(_platforms);
+    // Layout/theme stability: no SnackBar, the switch itself is the feedback.
   }
 
-  void _addKeyword() {
+  Future<void> _addKeyword() async {
     final value = _controller.text.trim();
     if (value.isEmpty || _keywords.contains(value)) return;
     setState(() {
       _keywords = <String>[..._keywords, value];
       _controller.clear();
     });
-    _save();
+    await widget.storage.saveKeywords(_keywords);
+  }
+
+  Future<void> _removeKeyword(String word) async {
+    setState(() => _keywords = <String>[..._keywords]..remove(word));
+    await widget.storage.saveKeywords(_keywords);
   }
 
   Future<void> _clearCache() async {
@@ -67,7 +69,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         title: const Text('پاک‌کردن حافظهٔ پروژه‌ها'),
         content: const Text(
           'فهرست پروژه‌های ذخیره‌شده و زمان آخرین بررسی پاک می‌شود. '
-          'واژه‌ها، تنظیمات و علامت‌های علاقه‌مندی/دیده‌شده دست‌نخورده می‌مانند.',
+          'واژه‌ها، تنظیمات، پروژه‌های علاقه‌مندی و علامت دیده‌شده دست‌نخورده می‌مانند.',
         ),
         actions: <Widget>[
           TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('انصراف')),
@@ -102,21 +104,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
               children: <Widget>[
                 Text('منابع دریافت', style: theme.textTheme.titleLarge),
                 const SizedBox(height: 8),
-                const Text('منابع دلخواه را برای جست‌وجو فعال کنید.'),
+                const Text('تغییرات بلافاصله ذخیره می‌شوند.'),
                 const SizedBox(height: 8),
-                ..._platforms.keys.map((name) => SwitchListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: Text(name),
-                      subtitle: _sourceStatus[name] == null || _sourceStatus[name]!.isEmpty
-                          ? null
-                          : Text('آخرین وضعیت: ${_sourceStatus[name]}',
-                              style: theme.textTheme.bodySmall),
-                      value: _platforms[name] ?? false,
-                      onChanged: (value) {
-                        setState(() => _platforms[name] = value);
-                        _save();
-                      },
-                    )),
+                ..._platforms.keys.map(
+                  (name) => SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(name),
+                    subtitle: _sourceStatus[name] == null || _sourceStatus[name]!.isEmpty
+                        ? null
+                        : Text(
+                            'آخرین وضعیت: ${_sourceStatus[name]}',
+                            style: theme.textTheme.bodySmall,
+                          ),
+                    value: _platforms[name] ?? false,
+                    onChanged: (value) => _setPlatform(name, value),
+                  ),
+                ),
                 const Divider(height: 32),
                 Text('واژه‌های کلیدی', style: theme.textTheme.titleLarge),
                 const SizedBox(height: 8),
@@ -146,20 +149,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 Wrap(
                   spacing: 8,
                   children: _keywords
-                      .map((word) => Chip(
-                            label: Text(word),
-                            onDeleted: () {
-                              setState(() => _keywords.remove(word));
-                              _save();
-                            },
-                          ))
+                      .map(
+                        (word) => Chip(
+                          label: Text(word),
+                          onDeleted: () => _removeKeyword(word),
+                        ),
+                      )
                       .toList(),
-                ),
-                const SizedBox(height: 16),
-                FilledButton.icon(
-                  onPressed: _save,
-                  icon: const Icon(Icons.save_outlined),
-                  label: const Text('ذخیره تنظیمات'),
                 ),
                 const Divider(height: 32),
                 Text('حافظهٔ محلی', style: theme.textTheme.titleLarge),
@@ -174,9 +170,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   label: const Text('پاک‌کردن پروژه‌های ذخیره‌شده'),
                 ),
                 const SizedBox(height: 20),
-                const Card(
+                Card(
                   child: Padding(
-                    padding: EdgeInsets.all(16),
+                    padding: const EdgeInsets.all(16),
                     child: Text(
                       'برنامه اطلاعات را مستقیم از وب‌سایت‌های منبع (کارلنسر، پونیشا، پارس‌کدرز) '
                       'دریافت می‌کند و هیچ داده‌ای به سرور دیگری ارسال نمی‌شود. '

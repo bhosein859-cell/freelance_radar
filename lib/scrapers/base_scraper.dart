@@ -8,6 +8,7 @@ import 'package:html/parser.dart' as html_parser;
 import '../models/project_model.dart';
 import '../utils/text_utils.dart';
 import 'scrape_result.dart';
+import 'support/http_adapter.dart';
 
 /// Signals a site specific parse failure. Site parsers throw this when the
 /// page was downloaded but its structure is no longer recognisable.
@@ -91,14 +92,39 @@ abstract class BaseScraper {
   /// HTML and the final (redirect-resolved) URL.
   List<FreelanceProject> parse(String html, String pageUrl);
 
-  /// Site specific listings. Override when "today"/"newest" is a path
-  /// instead of a query parameter.
+  /// Query parameter each marketplace uses for keyword search.
+  ///
+  /// * کارلنسر — `q` (`/search?q=لوگو`)
+  /// * پونیشا — `query` (`/search/projects?query=لوگو`)
+  /// * پارس‌کدرز — `search` on the listing (`/?search=لوگو`); its advanced
+  ///   search form is a POST, so the aggregator still filters client side.
+  String get keywordParameter => 'q';
+
+  /// Keyword value after marketplace-specific normalisation (the default
+  /// trims only, which all three sites accept).
+  String keywordValue(String keyword) => keyword.trim();
+
+  /// Listing URLs for this source, including the keyword when supported.
+  ///
+  /// When [supportsServerSearch] is `false` the keyword is *not* appended:
+  /// the aggregator filters the fetched page locally instead, which avoids
+  /// sending a query the site would ignore (or answering with an error).
   List<String> buildListingUrls({String? keyword}) {
-    final keywordTrimmed = keyword?.trim() ?? '';
-    if (keywordTrimmed.isEmpty) return seedUrls;
+    final trimmed = keyword?.trim() ?? '';
+    if (trimmed.isEmpty || !supportsServerSearch) return seedUrls;
+    final value = keywordValue(trimmed);
+    if (value.isEmpty) return seedUrls;
     return seedUrls
-        .map((url) => appendQuery(url, 'q', keywordTrimmed))
+        .map((url) => appendQuery(url, keywordParameter, value))
         .toList(growable: false);
+  }
+
+  /// Compatibility helper: returns [url] with this source's keyword
+  /// parameter applied (used by tests and by custom listing builders).
+  String withKeyword(String url, String keyword) {
+    final value = keywordValue(keyword);
+    if (value.isEmpty) return url;
+    return appendQuery(url, keywordParameter, value);
   }
 
   /// Whether another listing path is worth trying after [reason].
@@ -163,6 +189,7 @@ abstract class BaseScraper {
             debugDetails: outcome.debug,
             elapsed: DateTime.now().difference(started),
             attemptedUrls: List<String>.unmodifiable(attempted),
+            urlFilter: isNonProjectUrl,
           );
           // Another candidate path may still carry the real listing.
           continue;
@@ -175,6 +202,7 @@ abstract class BaseScraper {
           debugDetails: outcome.debug,
           elapsed: DateTime.now().difference(started),
           attemptedUrls: List<String>.unmodifiable(attempted),
+          urlFilter: isNonProjectUrl,
         );
       }
 
@@ -506,7 +534,12 @@ abstract class BaseScraper {
     _lastRequestAt[host] = DateTime.now();
   }
 
-  static Dio _buildClient(Duration timeout) => Dio(BaseOptions(
+  static Dio _buildClient(Duration timeout) {
+    final dio = ResilientHttpClientAdapter.createClient(
+      connectTimeout: timeout,
+      receiveTimeout: timeout,
+    );
+    dio.options = BaseOptions(
         connectTimeout: timeout,
         receiveTimeout: timeout,
         sendTimeout: timeout,
@@ -525,7 +558,9 @@ abstract class BaseScraper {
           'Pragma': 'no-cache',
           'Upgrade-Insecure-Requests': '1',
         },
-      ));
+    );
+    return dio;
+  }
 
   // ---------------------------------------------------------------------------
   // DOM helpers shared by the site parsers
@@ -541,7 +576,9 @@ abstract class BaseScraper {
     return uri.hasPort ? '$scheme://${uri.host}:${uri.port}' : '$scheme://${uri.host}';
   }
 
-  /// Resolves [href] against [base]; returns `null` for non-http(s) links.
+  /// Resolves [href] against [base]; returns `null` for non-http(s) links
+  /// and for links that can never be a project detail page (menus, footer,
+  /// "post a project", login, rules, help, ...).
   String? absoluteUrl(String? href, String base) {
     final value = href?.trim() ?? '';
     if (value.isEmpty || value.startsWith('#') || value.toLowerCase().startsWith('javascript:')) {
@@ -550,7 +587,69 @@ abstract class BaseScraper {
     final resolved = Uri.tryParse(base)?.resolve(value);
     if (resolved == null) return null;
     if (resolved.scheme != 'http' && resolved.scheme != 'https') return null;
-    return resolved.toString();
+    final url = resolved.toString();
+    return isNonProjectUrl(url) ? null : url;
+  }
+
+  /// First path segments / keywords that never identify a project detail page.
+  ///
+  /// Covers navigation, authentication, rules/legal, marketing and support
+  /// pages across the three supported marketplaces. A project URL always
+  /// carries a numeric id or a public id, so this list is a cheap pre-filter
+  /// that keeps menus and footers out of the results.
+  static const Set<String> nonProjectPathSegments = <String>{
+    // navigation / auth
+    'login', 'signin', 'sign-in', 'signup', 'sign-up', 'register', 'logout',
+    'auth', 'account', 'profile', 'dashboard', 'user', 'users',
+    // legal / support / static
+    'about', 'contact', 'help', 'faq', 'rules', 'terms', 'privacy', 'policy',
+    'blog', 'news', 'magazine', 'article', 'articles', 'support', 'ticket',
+    'tickets', 'careers', 'jobs-career',
+    // catalogue / marketing
+    'category', 'categories', 'tag', 'tags', 'skill', 'skills', 'search',
+    'freelancers', 'freelancer', 'employers', 'companies', 'portfolio', 'pricing',
+    'plans', 'post', 'create', 'new', 'submit', 'publish', 'offer', 'offers',
+    'bids', 'wallet', 'payment', 'payments', 'transactions', 'notifications',
+    'messages', 'chat', 'invite', 'referral',
+  };
+
+  /// `true` when [url] is one of those navigation/marketing pages.
+  bool isNonProjectUrl(String url) {
+    final uri = Uri.tryParse(url);
+    if (uri == null) return true;
+    final segments = uri.pathSegments
+        .map((segment) => segment.trim().toLowerCase())
+        .where((segment) => segment.isNotEmpty)
+        .toList(growable: false);
+    if (segments.isEmpty) return true; // site root, never a detail page
+    for (final segment in segments) {
+      if (nonProjectPathSegments.contains(segment)) return true;
+    }
+    return false;
+  }
+
+  /// Persian/English markers marketplaces render when nothing matched.
+  /// Used by site parsers to tell "empty result set" from "broken markup".
+  static const List<String> emptyResultMarkers = <String>[
+    'پروژه‌ای یافت نشد',
+    'پروژه ای یافت نشد',
+    'پروژه‌ای پیدا نشد',
+    'پروژه ای پیدا نشد',
+    'نتیجه‌ای یافت نشد',
+    'نتیجه ای یافت نشد',
+    'موردی یافت نشد',
+    'موردی پیدا نشد',
+    'هیچ پروژه‌ای',
+    'no results',
+    'no projects',
+    'nothing found',
+  ];
+
+  /// `true` when the page explicitly says the result list is empty.
+  bool hasEmptyResultMarker(dom.Document document) {
+    final text = TextUtils.collapse(document.body?.text).toLowerCase();
+    if (text.isEmpty) return false;
+    return TextUtils.containsAny(text, emptyResultMarkers);
   }
 
   /// Adds/replaces a query parameter while preserving the rest of the URL.

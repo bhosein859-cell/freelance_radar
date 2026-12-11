@@ -94,6 +94,30 @@ void main() {
     });
   });
 
+  group('navigation filtering', () {
+    test('menu, footer and legal links are rejected', () {
+      final scraper = KarlancerScraper();
+      expect(scraper.isNonProjectUrl('https://www.karlancer.com/about'), isTrue);
+      expect(scraper.isNonProjectUrl('https://www.karlancer.com/blog/x'), isTrue);
+      expect(scraper.isNonProjectUrl('https://www.karlancer.com/signin'), isTrue);
+      expect(scraper.isNonProjectUrl('https://www.karlancer.com/'), isTrue);
+      expect(scraper.isNonProjectUrl('https://parscoders.com/help/category/10/list/22'), isTrue);
+      expect(scraper.isNonProjectUrl('https://ponisha.ir/support/new-ticket'), isTrue);
+      // Real project URLs survive.
+      expect(scraper.isNonProjectUrl('https://www.karlancer.com/projects/logo-206e1455o675'), isFalse);
+      expect(scraper.isNonProjectUrl('https://ponisha.ir/project/153894/link-building/لینک'), isFalse);
+      expect(scraper.isNonProjectUrl('https://parscoders.com/project/615785/py'), isFalse);
+    });
+
+    test('absoluteUrl drops navigation links before parsing', () {
+      final scraper = PonishaScraper();
+      expect(scraper.absoluteUrl('/about', 'https://ponisha.ir/'), isNull);
+      expect(scraper.absoluteUrl('/rules', 'https://ponisha.ir/'), isNull);
+      expect(scraper.absoluteUrl('/project/190001/x', 'https://ponisha.ir/'),
+          'https://ponisha.ir/project/190001/x');
+    });
+  });
+
   group('AggregatorService', () {
     test('keeps partial successes, keeps source order, reports per-source errors', () async {
       final aggregator = AggregatorService(
@@ -188,6 +212,67 @@ void main() {
       expect(result.results, hasLength(1));
     });
 
+    test('marks projects that are not in knownIds as new', () async {
+      final known = FreelanceProject(
+        id: 'known',
+        sourceKey: 'karlancer',
+        sourceName: 'کارلنسر',
+        title: 'دیده‌شده',
+        url: 'https://www.karlancer.com/projects/known-1a2b3c4d5e6f',
+      );
+      final fresh = FreelanceProject(
+        id: 'fresh',
+        sourceKey: 'karlancer',
+        sourceName: 'کارلنسر',
+        title: 'تازه',
+        url: 'https://www.karlancer.com/projects/fresh-1a2b3c4d5e6f',
+      );
+      final aggregator = AggregatorService(
+        scrapers: <BaseScraper>[
+          _StubScraper(
+            platform: 'کارلنسر',
+            sourceKey: 'karlancer',
+            build: () => ScrapeResult.successful(
+              sourceName: 'کارلنسر',
+              sourceKey: 'karlancer',
+              projects: <FreelanceProject>[known, fresh],
+            ),
+          ),
+        ],
+      );
+
+      final result = await aggregator.fetchAll(knownIds: <String>{'known'});
+      expect(result.projects.firstWhere((p) => p.id == 'fresh').isNew, isTrue);
+      expect(result.projects.firstWhere((p) => p.id == 'known').isNew, isFalse);
+    });
+
+    test('drops navigation URLs even if a parser lets them through', () async {
+      final aggregator = AggregatorService(
+        scrapers: <BaseScraper>[
+          _StubScraper(
+            platform: 'کارلنسر',
+            sourceKey: 'karlancer',
+            build: () => ScrapeResult.successful(
+              sourceName: 'کارلنسر',
+              sourceKey: 'karlancer',
+              projects: <FreelanceProject>[
+                FreelanceProject(
+                  id: 'nav',
+                  sourceKey: 'karlancer',
+                  sourceName: 'کارلنسر',
+                  title: 'قوانین و مقررات',
+                  url: 'https://www.karlancer.com/rules',
+                ),
+              ],
+              urlFilter: (url) => url.contains('/rules'),
+            ),
+          ),
+        ],
+      );
+      final result = await aggregator.fetchAll();
+      expect(result.projects, isEmpty);
+    });
+
     test('applies the keyword locally when a source cannot search server side', () async {
       final aggregator = AggregatorService(
         scrapers: <BaseScraper>[
@@ -252,9 +337,13 @@ void main() {
     });
 
     test('forwards the keyword through the q parameter', () {
+      expect(scraper.keywordParameter, 'q');
       final urls = scraper.buildListingUrls(keyword: 'لوگو');
+      expect(urls, isNotEmpty);
       expect(urls.first, contains('q='));
       expect(Uri.decodeFull(urls.first), contains('لوگو'));
+      expect(scraper.withKeyword('https://www.karlancer.com/search', 'لوگو'),
+          contains('q='));
     });
   });
 
@@ -269,7 +358,11 @@ void main() {
     });
 
     test('uses the query parameter for keyword search', () {
+      expect(scraper.keywordParameter, 'query');
       expect(scraper.buildListingUrls(keyword: 'سئو').first, contains('query='));
+      // Extra whitespace is collapsed, not sent verbatim.
+      expect(Uri.decodeFull(scraper.withKeyword('https://ponisha.ir/search/projects', '  سئو  ')),
+          endsWith('query=سئو'));
     });
   });
 
@@ -283,9 +376,20 @@ void main() {
       expect(scraper.isProjectUrl('https://parscoders.com/'), isFalse);
     });
 
-    test('keyword search is client side because the site form is a POST', () {
-      expect(scraper.supportsServerSearch, isFalse);
-      expect(scraper.buildListingUrls(keyword: 'پایتون'), scraper.seedUrls);
+    test('searches through the listing search parameter', () {
+      expect(scraper.supportsServerSearch, isTrue);
+      expect(scraper.keywordParameter, 'search');
+      final withKeyword = scraper.buildListingUrls(keyword: 'پایتون');
+      expect(withKeyword.first, contains('search='));
+      // The AJAX listing fragment stays the first candidate source.
+      expect(scraper.seedUrls.first, contains('/project/ajax/project-search'));
+    });
+
+    test('the AJAX listing endpoint is not mistaken for a project page', () {
+      expect(
+        scraper.isProjectUrl('https://parscoders.com/project/ajax/project-search?page=2'),
+        isFalse,
+      );
     });
   });
 
@@ -451,6 +555,9 @@ class _StubScraper extends BaseScraper {
           seedUrls: const <String>['https://example.com'],
           supportsServerSearch: supportsServerSearch,
         );
+
+  @override
+  List<String> buildListingUrls({String? keyword}) => seedUrls;
 
   final ScrapeResult Function() _build;
 

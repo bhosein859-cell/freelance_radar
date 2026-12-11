@@ -34,6 +34,10 @@ class KarlancerScraper extends BaseScraper {
           ],
         );
 
+  /// Karlancer filters through `https://www.karlancer.com/search?q=<keyword>`.
+  @override
+  String get keywordParameter => 'q';
+
   /// `/projects/<slug>-<id>` where the id is 12+ alphanumerics.
   static final RegExp _projectPath = RegExp(
     r'/projects?/([^/?#]+?)(?:\?|#|$)',
@@ -137,7 +141,7 @@ class KarlancerScraper extends BaseScraper {
 
     if (found.isEmpty) {
       // Distinguish "page fetched but empty result set" from "markup changed".
-      if (_looksLikeEmptyResult(document)) return const <FreelanceProject>[];
+      if (hasEmptyResultMarker(document)) return const <FreelanceProject>[];
       throw const ScrapeParseException(
         'no karlancer project link matched /projects/<slug>-<id>',
         details: 'checked anchors, JSON-LD and __NEXT_DATA__',
@@ -281,20 +285,6 @@ class KarlancerScraper extends BaseScraper {
     return slug.length >= 6 ? slug : null;
   }
 
-  bool _looksLikeEmptyResult(dom.Document document) {
-    final text = TextUtils.collapse(document.body?.text).toLowerCase();
-    if (text.isEmpty) return false;
-    return TextUtils.containsAny(text, <String>[
-      'پروژه‌ای یافت نشد',
-      'پروژه ای یافت نشد',
-      'نتیجه‌ای یافت نشد',
-      'نتیجه ای یافت نشد',
-      'موردی یافت نشد',
-      'no results',
-      'پروژه‌ای پیدا نشد',
-      'هیچ پروژه‌ای',
-    ]);
-  }
 
   String? _budgetFromMap(Map<String, dynamic> map) {
     for (final key in const <String>[

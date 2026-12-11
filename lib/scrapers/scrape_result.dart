@@ -76,6 +76,7 @@ class ScrapeResult {
     this.status = ScrapeStatus.success,
     this.elapsed = Duration.zero,
     this.attemptedUrls = const <String>[],
+    this.urlFilter,
   }) : timestamp = timestamp ?? DateTime.now();
 
   /// Persian display name of the source, e.g. `کارلنسر`.
@@ -106,6 +107,10 @@ class ScrapeResult {
   /// listing page to a new path.
   final List<String> attemptedUrls;
 
+  /// Optional veto used by the aggregator to drop navigation/legal URLs.
+  /// Returns `true` when a URL must **not** be treated as a project.
+  final bool Function(String url)? urlFilter;
+
   bool get isSuccess => status == ScrapeStatus.success;
 
   bool get hasError => errorMessage != null && errorMessage!.trim().isNotEmpty;
@@ -121,6 +126,7 @@ class ScrapeResult {
     List<String> attemptedUrls = const <String>[],
     String? debugDetails,
     DateTime? timestamp,
+    bool Function(String url)? urlFilter,
   }) =>
       ScrapeResult(
         sourceName: sourceName,
@@ -132,6 +138,7 @@ class ScrapeResult {
         elapsed: elapsed,
         attemptedUrls: attemptedUrls,
         timestamp: timestamp,
+        urlFilter: urlFilter,
       );
 
   /// Empty, successful page with nothing to show (not an error).
@@ -143,6 +150,7 @@ class ScrapeResult {
     Duration elapsed = Duration.zero,
     List<String> attemptedUrls = const <String>[],
     DateTime? timestamp,
+    bool Function(String url)? urlFilter,
   }) =>
       ScrapeResult(
         sourceName: sourceName,
@@ -151,6 +159,7 @@ class ScrapeResult {
         statusCode: statusCode,
         debugDetails: debugDetails,
         status: ScrapeStatus.empty,
+        urlFilter: urlFilter,
         elapsed: elapsed,
         attemptedUrls: attemptedUrls,
         timestamp: timestamp,

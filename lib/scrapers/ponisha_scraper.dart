@@ -73,14 +73,14 @@ class PonishaScraper extends BaseScraper {
     'a[href*="skill"]',
   ];
 
-  /// The new site puts the keyword in `query`; older links used `q`.
+  /// The new site filters with `?query=`, the pre-2024 layout used `?q=`.
   @override
-  List<String> buildListingUrls({String? keyword}) {
-    final value = keyword?.trim() ?? '';
-    if (value.isEmpty) return seedUrls;
-    return seedUrls
-        .map((url) => appendQuery(url, 'query', value))
-        .toList(growable: false);
+  String get keywordParameter => 'query';
+
+  @override
+  String keywordValue(String keyword) {
+    // Ponisha treats a trailing/duplicated space as a literal, trim aggressively.
+    return keyword.trim().replaceAll(RegExp(r'\s+'), ' ');
   }
 
 
@@ -163,7 +163,7 @@ class PonishaScraper extends BaseScraper {
     }
 
     if (found.isEmpty) {
-      if (_looksLikeEmptyResult(document)) return const <FreelanceProject>[];
+      if (hasEmptyResultMarker(document)) return const <FreelanceProject>[];
       throw const ScrapeParseException(
         'no ponisha link matched /project/<numeric id>',
         details: 'checked anchors, JSON-LD and embedded JSON',
@@ -289,19 +289,6 @@ class PonishaScraper extends BaseScraper {
       (project.postedAt != null ? 20 : 0) +
       project.skills.length * 5;
 
-  bool _looksLikeEmptyResult(dom.Document document) {
-    final text = TextUtils.collapse(document.body?.text).toLowerCase();
-    if (text.isEmpty) return false;
-    return TextUtils.containsAny(text, <String>[
-      'پروژه‌ای یافت نشد',
-      'پروژه ای یافت نشد',
-      'نتیجه‌ای یافت نشد',
-      'نتیجه ای یافت نشد',
-      'موردی یافت نشد',
-      'no projects',
-      'nothing found',
-    ]);
-  }
 
   String? _budgetFromMap(Map<String, dynamic> map) {
     for (final key in const <String>[
