@@ -282,7 +282,7 @@ class ParscodersScraper extends BaseScraper {
   String? _titleFromUrl(String url) {
     final segments = Uri.tryParse(url)?.pathSegments ?? const <String>[];
     if (segments.length < 3) return null;
-    final slug = safeDecode(segments[2]).replaceAll(RegExp(r'[-_]+'), ' ').trim();
+    final slug = BaseScraper.safeDecode(segments[2]).replaceAll(RegExp(r'[-_]+'), ' ').trim();
     return slug.length >= 6 ? slug : null;
   }
 
