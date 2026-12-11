@@ -249,9 +249,22 @@ jobs:
         shell: pwsh
         run: |
           flutter analyze --no-pub 2>&1 | Tee-Object -FilePath analyze.log
-          if ($LASTEXITCODE -ne 0) {
-            Write-Host "::error::flutter analyze reported problems (see ANNOTATIONS block inside analyze.log)"
-            exit 1
+          $status = $LASTEXITCODE
+          if ($status -ne 0) {
+            # Emit every diagnostic line as its own annotation: the raw log is
+            # not always retrievable, annotations always are.
+            $issues = Select-String -Path analyze.log -Pattern '\s+•\s+|error -|warning -' |
+              Select-Object -First 15
+            if ($issues) {
+              foreach ($issue in $issues) {
+                $text = ($issue.Line -replace '%', '%25').Trim()
+                Write-Host "::error title=flutter analyze::$text"
+              }
+            } else {
+              $tail = (Get-Content analyze.log -Tail 5) -join ' / '
+              Write-Host "::error title=flutter analyze::$tail"
+            }
+            exit $status
           }
 
       - name: Run tests

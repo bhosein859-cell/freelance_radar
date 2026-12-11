@@ -264,7 +264,7 @@ void main() {
                   url: 'https://www.karlancer.com/rules',
                 ),
               ],
-              urlFilter: (url) => url.contains('/rules'),
+              urlFilter: KarlancerScraper().isNonProjectUrl,
             ),
           ),
         ],
@@ -558,6 +558,11 @@ class _StubScraper extends BaseScraper {
 
   @override
   List<String> buildListingUrls({String? keyword}) => seedUrls;
+
+  // Return the canned result without touching the network: the aggregator's
+  // keyword/filter logic is what these tests exercise.
+  @override
+  Future<ScrapeResult> fetch({String? keyword}) async => _build();
 
   final ScrapeResult Function() _build;
 
