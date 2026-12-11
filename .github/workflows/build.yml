@@ -206,11 +206,27 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      # The action's shell bootstrap has failed intermittently with exit 127 on
+      # fresh Windows images; a single retry makes the job deterministic.
       - name: Set up Flutter
+        id: flutter_setup
+        continue-on-error: true
         uses: subosito/flutter-action@v2
         with:
           channel: ${{ env.FLUTTER_CHANNEL }}
           cache: true
+
+      - name: Retry Flutter setup
+        if: steps.flutter_setup.outcome == 'failure'
+        uses: subosito/flutter-action@v2
+        with:
+          channel: ${{ env.FLUTTER_CHANNEL }}
+          cache: true
+
+      - name: Show toolchain versions
+        run: |
+          flutter --version
+          dart --version
 
       - name: Create Windows platform files when missing
         shell: pwsh

@@ -183,12 +183,13 @@ class KarlancerScraper extends BaseScraper {
       if (parent == null) break;
       current = parent;
       if (current.localName == 'article') return current;
+      // `marker` is a String; `localName` belongs to the element itself.
       final marker = '${current.className} ${current.id}'.toLowerCase();
       if (marker.contains('card') ||
           marker.contains('project') ||
           marker.contains('item') ||
           marker.contains('job') ||
-          marker.localName == 'li') {
+          current.localName == 'li') {
         return current;
       }
     }
