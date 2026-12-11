@@ -182,8 +182,30 @@ jobs:
           python3 .github/scripts/report_test_failures.py test.json || status=1
           exit $status
 
+      # Gradle's first run downloads its wrapper distribution + dependencies and
+      # occasionally dies early with an opaque non-zero exit, so the build is
+      # retried once with a clean Gradle cache before giving up.
       - name: Build release APK
-        run: flutter build apk --release
+        run: |
+          set +e
+          flutter build apk --release --verbose > build.log 2>&1
+          status=$?
+          if [ $status -ne 0 ]; then
+            echo "::warning::first APK build failed (exit $status); retrying with a clean Gradle cache"
+            tail -n 120 build.log
+            rm -rf "$HOME/.gradle/caches"
+            flutter build apk --release > build.log 2>&1
+            status=$?
+          fi
+          if [ $status -ne 0 ]; then
+            issues=$(grep -E "^\* What went wrong|^> |FAILURE:|error:|Error:|e: " build.log | head -n 12)
+            while IFS= read -r line; do
+              [ -n "$line" ] && echo "::error title=apk build::${line//%/%25}"
+            done <<< "$issues"
+            [ -z "$issues" ] && echo "::error title=apk build::$(tail -n 5 build.log | tr '\n' ' ')"
+            exit $status
+          fi
+          tail -n 20 build.log
 
       - name: Upload build logs on failure
         if: failure()
@@ -193,6 +215,7 @@ jobs:
           path: |
             analyze.log
             test.json
+            build.log
           if-no-files-found: ignore
           retention-days: 7
 
@@ -314,6 +337,7 @@ jobs:
           path: |
             analyze.log
             test.json
+            build.log
           if-no-files-found: ignore
           retention-days: 7
 
