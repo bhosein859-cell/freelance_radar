@@ -7,7 +7,9 @@ import 'jalali_date.dart';
 class TextUtils {
   const TextUtils._();
 
-  static final RegExp _whitespace = RegExp(r'[\s\u200c\u200f\u200e]+');
+  // ZWNJ (U+200C) is a letter-joiner, not whitespace: collapsing it would
+  // turn «می‌شود» into «می شود». Only whitespace and bidi marks collapse.
+  static final RegExp _whitespace = RegExp(r'[\s\u200f\u200e]+');
 
   /// Collapses every whitespace run (including ZWNJ-adjacent spaces and
   /// bidi marks) into a single space and trims the result.

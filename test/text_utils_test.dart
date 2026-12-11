@@ -6,7 +6,11 @@ import 'package:freelance_radar/utils/text_utils.dart';
 void main() {
   group('TextUtils.collapse', () {
     test('collapses whitespace, ZWNJ runs and bidi marks', () {
+      // ZWNJ must survive (it is part of Persian spelling); only real
+      // whitespace and bidi marks are collapsed/removed.
       expect(TextUtils.collapse('  سلام \u200c  دنیا \u200f '), 'سلام \u200c دنیا');
+      expect(TextUtils.collapse('می\u200cشود'), 'می\u200cشود');
+      expect(TextUtils.collapse('a\u00a0b'), 'a b');
       expect(TextUtils.collapse(null), '');
     });
 
