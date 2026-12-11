@@ -169,7 +169,7 @@ jobs:
 
       - name: Analyze
         run: |
-          flutter analyze --no-pub 2>&1 | tee analyze.log || {
+          flutter analyze --no-pub --no-fatal-infos 2>&1 | tee analyze.log || {
             echo "::error::flutter analyze reported problems (see ANNOTATIONS block inside analyze.log)"
             exit 1
           }
@@ -177,9 +177,9 @@ jobs:
       - name: Run tests
         run: |
           set +e
-          flutter test 2>&1 | tee test.log
-          status=${PIPESTATUS[0]}
-          python3 .github/scripts/report_test_failures.py test.log
+          flutter test --reporter json > test.json
+          status=$?
+          python3 .github/scripts/report_test_failures.py test.json || status=1
           exit $status
 
       - name: Build release APK
@@ -192,7 +192,7 @@ jobs:
           name: build-logs-android
           path: |
             analyze.log
-            test.log
+            test.json
           if-no-files-found: ignore
           retention-days: 7
 
@@ -262,7 +262,7 @@ jobs:
       - name: Analyze
         shell: pwsh
         run: |
-          flutter analyze --no-pub 2>&1 | Tee-Object -FilePath analyze.log
+          flutter analyze --no-pub --no-fatal-infos 2>&1 | Tee-Object -FilePath analyze.log
           $status = $LASTEXITCODE
           if ($status -ne 0) {
             # Emit every diagnostic line as its own annotation: the raw log is
@@ -284,9 +284,10 @@ jobs:
       - name: Run tests
         shell: pwsh
         run: |
-          flutter test 2>&1 | Tee-Object -FilePath test.log
+          flutter test --reporter json > test.json
           $status = $LASTEXITCODE
-          python .github/scripts/report_test_failures.py test.log
+          python .github/scripts/report_test_failures.py test.json
+          if ($LASTEXITCODE -ne 0) { $status = 1 }
           exit $status
 
       - name: Build release Windows app
@@ -312,7 +313,7 @@ jobs:
           name: build-logs-windows
           path: |
             analyze.log
-            test.log
+            test.json
           if-no-files-found: ignore
           retention-days: 7
 

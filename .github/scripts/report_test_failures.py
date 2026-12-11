@@ -1,32 +1,118 @@
-"""Turn `flutter test` output into GitHub annotations.
+"""Turn `flutter test` results into GitHub annotations.
 
-The raw workflow log is large and not always reachable through the API, so this
-script re-emits each failing test as a single `::error` annotation. The
-annotations API then shows which expectation broke and where.
+The raw workflow log is large and not always retrievable through the API, so
+this script re-emits every failing test as its own `::error` annotation. The
+annotations API then shows the exact expectation that broke.
 
-Two `flutter test` renderings are understood:
+Primary input is the machine-readable reporter (`flutter test --reporter json`,
+one JSON object per line). Plain-text logs are still understood as a fallback.
 
-* the default/compact reporter: ``00:03 +12 -1: test/a_test.dart: name [E]``
-* the expanded reporter:  ``✅ test/a_test.dart: name`` / ``❌ test/a_test.dart: name``
+Exit code is 0 when the file merely described passing tests, 1 when at least
+one test failed — so the script itself can gate the workflow.
 """
 from __future__ import annotations
 
+import json
 import re
 import sys
 
 MAX_ANNOTATIONS = 20
-MAX_CHARS = 800
-MAX_DETAIL_LINES = 10
+MAX_CHARS = 900
 
 COMPACT_ERROR = re.compile(r"\[E\]\s*$")
 COUNTER = re.compile(r"^\d\d:\d\d\s+[+-]?\d*(\s*[+-]\d+)*:\s*")
-EXPANDED = re.compile(r"^(❌|⏳|✅)\s*(\S+\.dart):\s*(.*)$")
-DETAIL = re.compile(r"^\s+(Expected|Actual|Which|which|Error|Exception|.*Exception:|\[E\])")
-NOISE = re.compile(r"^(?:package:|dart:|\d\d:\d\d)")
+EXPANDED_FAIL = re.compile(r"^\s*❌\s*(\S+\.dart):\s*(.*)$")
 
 
-def clean(text: str) -> str:
-    return text.replace("%", "%25").replace("\r", "").replace("\n", " ").strip()
+def _short(text: str, limit: int = MAX_CHARS) -> str:
+    text = " ".join(text.replace("%", "%25").split())
+    return text[:limit]
+
+
+def report_json(lines: list[str]) -> int:
+    names: dict[int, str] = {}
+    suites: dict[int, str] = {}
+    errors: dict[int, list[str]] = {}
+    failed: list[int] = []
+    passed = 0
+
+    for line in lines:
+        line = line.strip()
+        if not line.startswith("{"):
+            continue
+        try:
+            event = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        kind = event.get("type")
+        test_id = event.get("testID")
+        if kind == "suite" and "suite" in event:
+            suite = event["suite"]
+            suites[suite.get("id")] = str(suite.get("path", ""))
+        elif kind == "testStart":
+            test = event.get("test") or {}
+            names[test.get("id")] = str(test.get("name", ""))
+        elif kind == "error":
+            if isinstance(test_id, int):
+                message = event.get("error") or ""
+                stack = event.get("stackTrace") or ""
+                location = ""
+                match = re.search(r"(\S+\.dart):(\d+):(\d+)", stack)
+                if match:
+                    location = f"{match.group(1)}:{match.group(2)}:{match.group(3)}"
+                errors.setdefault(test_id, []).append(
+                    f"{message} {('@ ' + location) if location else ''}".strip()
+                )
+        elif kind == "testDone":
+            if event.get("hidden"):
+                continue
+            if event.get("result") == "success":
+                passed += 1
+            else:
+                failed.append(test_id)
+
+    if not failed:
+        print(f"::notice::{passed} tests passed, 0 failed")
+        return 0
+
+    for index, test_id in enumerate(failed[:MAX_ANNOTATIONS]):
+        title = names.get(test_id, f"test #{test_id}")
+        detail = " | ".join(errors.get(test_id, [])) or "test failed (see test.json artifact)"
+        print(f"::error title={_short(title, 150)}::{_short(detail)}")
+        _ = index
+    if len(failed) > MAX_ANNOTATIONS:
+        print(f"::warning::{len(failed) - MAX_ANNOTATIONS} further failing tests not annotated")
+    print(f"::error::{passed} tests passed, {len(failed)} failed")
+    return 1
+
+
+def report_text(lines: list[str]) -> int:
+    failures: list[tuple[str, list[str]]] = []
+    current: list[str] | None = None
+    for line in lines:
+        expanded = EXPANDED_FAIL.match(line)
+        if expanded:
+            failures.append((f"{expanded.group(1)}: {expanded.group(2)}".strip(), []))
+            current = failures[-1][1]
+            continue
+        if COMPACT_ERROR.search(line):
+            failures.append((COUNTER.sub("", line.replace("[E]", "")).strip(), []))
+            current = failures[-1][1]
+            continue
+        if current is not None and line.strip() and len(current) < 10:
+            current.append(line.strip())
+        elif not line.strip():
+            current = None
+
+    if not failures:
+        tail = [line.strip() for line in lines[-10:] if line.strip()]
+        print(f"::error title=flutter test::{_short(' / '.join(tail)) or 'test run failed'}")
+        return 1
+
+    for title, details in failures[:MAX_ANNOTATIONS]:
+        print(f"::error title={_short(title, 150)}::{_short(' | '.join(details) or 'test failed')}")
+    print(f"::error::{len(failures)} failing test(s) found in the plain-text log")
+    return 1
 
 
 def main(path: str) -> int:
@@ -37,50 +123,10 @@ def main(path: str) -> int:
         print(f"::warning::could not read {path}: {error}")
         return 0
 
-    failures: list[tuple[str, list[str]]] = []
-    current: list[str] | None = None
-
-    for line in lines:
-        expanded = EXPANDED.match(line.strip())
-        if expanded and expanded.group(1) == "❌":
-            failures.append((f"{expanded.group(2)}: {expanded.group(3)}".strip(), []))
-            current = failures[-1][1]
-            continue
-        if expanded:
-            current = None
-            continue
-        if COMPACT_ERROR.search(line):
-            failures.append((COUNTER.sub("", line.replace("[E]", "")).strip(), []))
-            current = failures[-1][1]
-            continue
-        if current is not None and DETAIL.match(line) and len(current) < MAX_DETAIL_LINES:
-            current.append(line.strip())
-        elif current is not None and line.strip() and not NOISE.match(line.strip()):
-            if len(current) < MAX_DETAIL_LINES:
-                current.append(line.strip())
-        elif not line.strip():
-            current = None
-
-    if not failures:
-        tail = [line.strip() for line in lines[-15:] if line.strip()]
-        message = clean(" / ".join(tail))[:MAX_CHARS] or "flutter test failed without a parsable message"
-        print(f"::error title=flutter test::{message}")
-        return 0
-
-    seen: set[str] = set()
-    emitted = 0
-    for title, details in failures:
-        if title in seen:
-            continue
-        seen.add(title)
-        message = clean(" | ".join(details)) or "test failed (see build-logs artifact)"
-        print(f"::error title={clean(title)[:150]}::{message[:MAX_CHARS]}")
-        emitted += 1
-        if emitted >= MAX_ANNOTATIONS:
-            print(f"::warning::{len(failures) - emitted} further failing tests not annotated")
-            break
-    return 0
+    if any(line.lstrip().startswith('{"') for line in lines):
+        return report_json(lines)
+    return report_text(lines)
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1] if len(sys.argv) > 1 else "test.log"))
+    sys.exit(main(sys.argv[1] if len(sys.argv) > 1 else "test.json"))
