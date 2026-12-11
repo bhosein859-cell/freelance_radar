@@ -57,9 +57,15 @@ def report_json(lines: list[str]) -> int:
                 message = event.get("error") or ""
                 stack = event.get("stackTrace") or ""
                 location = ""
-                match = re.search(r"(\S+\.dart):(\d+):(\d+)", stack)
-                if match:
-                    location = f"{match.group(1)}:{match.group(2)}:{match.group(3)}"
+                # The last frame is usually the app code that threw; short
+                # absolute paths ("/home/runner/work/..." / "D:/a/...") so the
+                # annotation stays readable.
+                frames = re.findall(r"[^\s(]+\.dart:\d+:\d+", stack)
+                if frames:
+                    location = " <- ".join(
+                        re.sub(r"^(?:file://)?(?:/home/runner/work/[^/]+/[^/]+/|[A-Za-z]:(?:/|\\)+a(?:/|\\)+[^/\\]+(?:/|\\)+[^/\\]+(?:/|\\)+)", "", frame)
+                        for frame in frames[:3]
+                    )
                 errors.setdefault(test_id, []).append(
                     f"{message} {('@ ' + location) if location else ''}".strip()
                 )

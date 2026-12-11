@@ -593,6 +593,24 @@ abstract class BaseScraper {
     return isNonProjectUrl(resolved) ? null : resolved;
   }
 
+  /// `Uri.decodeComponent` that never throws.
+  ///
+  /// A single malformed escape (or a `%` that reached us twice-decoded) makes
+  /// `Uri.decodeComponent` throw `ArgumentError('Illegal percent encoding in
+  /// URI')`, which would abort parsing of the whole page. Slugs and titles are
+  /// cosmetic, so degrade to the raw value instead.
+  static String safeDecode(String? value) {
+    final text = value ?? '';
+    if (text.isEmpty || !text.contains('%')) return text;
+    try {
+      return Uri.decodeComponent(text);
+    } on ArgumentError {
+      return text;
+    } on FormatException {
+      return text;
+    }
+  }
+
   /// Resolves [href] against [base] without ever throwing.
   ///
   /// `Uri.parse` rejects links with a stray `%` ("Illegal percent encoding"),

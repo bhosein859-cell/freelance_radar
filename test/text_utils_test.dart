@@ -132,7 +132,15 @@ void main() {
         final converted = jalaliToDateTime(parts[0], parts[1], parts[2]);
         expect(converted, gregorian, reason: jalali);
         final back = dateTimeToJalali(gregorian);
-        expect('${back.year}/${back.month}/${back.day}', jalali, reason: jalali);
+        // Compare normalised numbers: the map keys keep their own padding.
+        expect(back.year, parts[0], reason: jalali);
+        expect(back.month, parts[1], reason: jalali);
+        expect(back.day, parts[2], reason: jalali);
+        expect(
+          toPersianDigits(formatJalaliNumeric(gregorian)),
+          toPersianDigits(jalali),
+          reason: jalali,
+        );
       });
     });
 

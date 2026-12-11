@@ -159,7 +159,7 @@ class KarlancerScraper extends BaseScraper {
     if (uri == null || !uri.host.contains('karlancer.com')) return false;
     final match = _projectPath.firstMatch(uri.path);
     if (match == null) return false;
-    final slug = Uri.decodeComponent(match.group(1) ?? '');
+    final slug = safeDecode(match.group(1) ?? '');
     // Reject the bare listing path and pagination/filter segments.
     if (slug.isEmpty || slug == 'projects' || slug == 'search') return false;
     if (RegExp(r'^(page|tag|category|skill|sort)/', caseSensitive: false).hasMatch(slug)) {
@@ -280,7 +280,7 @@ class KarlancerScraper extends BaseScraper {
   String? _slugToTitle(String url) {
     final match = _projectPath.firstMatch(Uri.tryParse(url)?.path ?? '');
     if (match == null) return null;
-    var slug = Uri.decodeComponent(match.group(1) ?? '');
+    var slug = safeDecode(match.group(1) ?? '');
     slug = slug.replaceFirst(_projectIdSuffix, '');
     slug = slug.replaceAll(RegExp(r'[-_]+'), ' ').trim();
     return slug.length >= 6 ? slug : null;

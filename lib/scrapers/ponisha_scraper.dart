@@ -279,7 +279,7 @@ class PonishaScraper extends BaseScraper {
   String? _titleFromUrl(String url) {
     final segments = Uri.tryParse(url)?.pathSegments ?? const <String>[];
     if (segments.length < 3) return null;
-    final slug = Uri.decodeComponent(segments.last).replaceAll(RegExp(r'[-_]+'), ' ').trim();
+    final slug = safeDecode(segments.last).replaceAll(RegExp(r'[-_]+'), ' ').trim();
     return slug.length >= 6 ? slug : null;
   }
 
