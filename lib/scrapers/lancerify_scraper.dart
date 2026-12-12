@@ -86,7 +86,7 @@ class LancerifyScraper extends BaseScraper {
       if (id == null) continue;
       final card = _cardFor(anchor, id, origin);
       final cardText = visibleText(card);
-      final title = _titleOf(card, anchor, cardText, origin);
+      final title = _titleOf(card, anchor, origin);
       if (title == null) continue;
 
       final project = makeProject(
@@ -124,7 +124,7 @@ class LancerifyScraper extends BaseScraper {
   }
 
   /// Card of [anchor]: the largest ancestor that holds no *other* project.
-  dom.Element _cardFor(dom.Element anchor, String projectId, String origin) {
+  dom.Element _cardFor(dom.Element anchor, String currentId, String origin) {
     dom.Element? node = anchor.parent;
     dom.Element best = anchor;
     var depth = 0;
@@ -133,7 +133,7 @@ class LancerifyScraper extends BaseScraper {
       for (final link in node.querySelectorAll('a[href]')) {
         final resolved = BaseScraper.resolveUrl(link.attributes['href'] ?? '', origin);
         if (resolved == null || !isProjectUrl(resolved)) continue;
-        if (projectId(resolved) == projectId) continue;
+        if (projectId(resolved) == currentId) continue;
         foreign = true;
         break;
       }
@@ -147,7 +147,7 @@ class LancerifyScraper extends BaseScraper {
 
   /// The card title is the detail anchor whose text is the longest label of
   /// the card (the badge texts «ویژه»/«فوری» sit next to it).
-  String? _titleOf(dom.Element card, dom.Element anchor, String cardText, String uriBase) {
+  String? _titleOf(dom.Element card, dom.Element anchor, String uriBase) {
     var best = '';
     for (final link in card.querySelectorAll('a[href]')) {
       final resolved = BaseScraper.resolveUrl(link.attributes['href'] ?? '', uriBase);
