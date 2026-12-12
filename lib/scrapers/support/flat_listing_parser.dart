@@ -119,7 +119,7 @@ class FlatListingParser {
     final value = href?.trim() ?? '';
     if (value.isEmpty) return null;
     if (applyGenericVeto) return _scraper.absoluteUrl(value, pageUrl);
-    return _scraper.resolveUrl(value, pageUrl);
+    return BaseScraper.resolveUrl(value, pageUrl);
   }
 
   /// Largest ancestor that still belongs to this one project.

@@ -1,7 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:freelance_radar/models/project_model.dart';
 import 'package:freelance_radar/scrapers/anjammidam_scraper.dart';
 import 'package:freelance_radar/scrapers/base_scraper.dart';
 import 'package:freelance_radar/scrapers/cafeprozhe_scraper.dart';

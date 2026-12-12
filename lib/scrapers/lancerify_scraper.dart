@@ -74,6 +74,7 @@ class LancerifyScraper extends BaseScraper {
     final document = parseDocument(html);
     final found = <String, FreelanceProject>{};
     var anchorsSeen = 0;
+    final origin = originOf(pageUrl);
 
     for (final anchor in document.querySelectorAll('a[href]')) {
       final resolved = absoluteUrl(anchor.attributes['href'], pageUrl);
@@ -83,9 +84,9 @@ class LancerifyScraper extends BaseScraper {
 
       final id = projectId(resolved);
       if (id == null) continue;
-      final card = _cardFor(anchor, id);
+      final card = _cardFor(anchor, id, origin);
       final cardText = visibleText(card);
-      final title = _titleOf(card, anchor, cardText);
+      final title = _titleOf(card, anchor, cardText, origin);
       if (title == null) continue;
 
       final project = makeProject(
@@ -123,14 +124,14 @@ class LancerifyScraper extends BaseScraper {
   }
 
   /// Card of [anchor]: the largest ancestor that holds no *other* project.
-  dom.Element _cardFor(dom.Element anchor, String projectId) {
+  dom.Element _cardFor(dom.Element anchor, String projectId, String origin) {
     dom.Element? node = anchor.parent;
     dom.Element best = anchor;
     var depth = 0;
     while (node != null && depth < 8) {
       var foreign = false;
       for (final link in node.querySelectorAll('a[href]')) {
-        final resolved = resolveUrl(link.attributes['href'] ?? '', pageUrl);
+        final resolved = BaseScraper.resolveUrl(link.attributes['href'] ?? '', origin);
         if (resolved == null || !isProjectUrl(resolved)) continue;
         if (projectId(resolved) == projectId) continue;
         foreign = true;
@@ -146,10 +147,10 @@ class LancerifyScraper extends BaseScraper {
 
   /// The card title is the detail anchor whose text is the longest label of
   /// the card (the badge texts «ویژه»/«فوری» sit next to it).
-  String? _titleOf(dom.Element card, dom.Element anchor, String cardText) {
+  String? _titleOf(dom.Element card, dom.Element anchor, String cardText, String uriBase) {
     var best = '';
     for (final link in card.querySelectorAll('a[href]')) {
-      final resolved = resolveUrl(link.attributes['href'] ?? '', pageUrl);
+      final resolved = BaseScraper.resolveUrl(link.attributes['href'] ?? '', uriBase);
       if (resolved == null || !isProjectUrl(resolved)) continue;
       final value = TextUtils.collapse(link.text);
       if (value.length > best.length) best = value;
