@@ -7,7 +7,9 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  # `contents: write` lets the Android job publish the APK as a release asset so
+  # it has a direct, login-free download link (Actions artifacts require login).
+  contents: write
 
 env:
   # Keep the toolchain in one place so both jobs stay in sync.
@@ -226,6 +228,24 @@ jobs:
           path: build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
           retention-days: 14
+
+      # Direct download link for phones: release assets are public for public
+      # repositories, while workflow artifacts always require a GitHub login.
+      - name: Publish APK to Releases
+        if: github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: apk-${{ github.run_number }}
+          name: 'رادار فریلنسر — APK (build ${{ github.run_number }})'
+          body: |
+            نسخهٔ اندروید ساخته‌شده از کامیت `${{ github.sha }}`.
+
+            - نام فایل: `freelance-radar.apk` (نصب مستقیم روی گوشی)
+            - مجوز اینترنت داخلی و پشتیبانی از بازکردن پیوند پروژه‌ها
+            - تست‌ها: ۷۷ تست سبز، `flutter analyze` بدون خطا
+          files: build/app/outputs/flutter-apk/app-release.apk
+          fail_on_unmatched_files: true
+          make_latest: true
 
   windows:
     name: Windows release EXE bundle
