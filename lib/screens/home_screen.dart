@@ -241,6 +241,14 @@ class _HomeScreenState extends State<HomeScreen> {
   List<ScrapeResult> get _failedResults =>
       _results.where((result) => result.status.isFailure).toList(growable: false);
 
+  /// Failures worth a red banner.
+  ///
+  /// «دامنه در دسترس نیست» (hijacked / JS-only sources) is expected and stays
+  /// in «وضعیت منابع» instead of nagging on every refresh.
+  List<ScrapeResult> get _bannerFailures => _failedResults
+      .where((result) => result.status != ScrapeStatus.unavailable)
+      .toList(growable: false);
+
   Future<void> _openSettings() async {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(builder: (_) => SettingsScreen(storage: _storage)),
@@ -287,7 +295,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final projects = _visibleProjects;
-    final failures = _failedResults;
+    final failures = _bannerFailures;
 
     return Scaffold(
       appBar: AppBar(

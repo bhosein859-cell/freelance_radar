@@ -1,9 +1,16 @@
 import '../models/project_model.dart';
+import '../scrapers/anjammidam_scraper.dart';
 import '../scrapers/base_scraper.dart';
+import '../scrapers/cafeprozhe_scraper.dart';
+import '../scrapers/hamiworks_scraper.dart';
 import '../scrapers/karlancer_scraper.dart';
+import '../scrapers/kaya_scraper.dart';
+import '../scrapers/lancerify_scraper.dart';
 import '../scrapers/parscoders_scraper.dart';
+import '../scrapers/parsfreelancer_scraper.dart';
 import '../scrapers/ponisha_scraper.dart';
 import '../scrapers/scrape_result.dart';
+import '../scrapers/typeiran_scraper.dart';
 
 /// Result of one "refresh everything" cycle.
 class AggregationResult {
@@ -55,6 +62,13 @@ class AggregatorService {
               KarlancerScraper(),
               PonishaScraper(),
               ParscodersScraper(),
+              LancerifyScraper(),
+              ParsFreelancerScraper(),
+              TypeiranScraper(),
+              CafeProzheScraper(),
+              AnjammidamScraper(),
+              KayaScraper(),
+              HamiWorksScraper(),
             ]);
 
   final List<BaseScraper> scrapers;

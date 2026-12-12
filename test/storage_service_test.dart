@@ -179,5 +179,28 @@ void main() {
       expect(platforms['پونیشا'], isTrue);
       expect(platforms['پارس‌کدرز'], isTrue);
     });
+
+    test('a disabled-by-default source stays off even if an old payload enabled it', () async {
+      // حامی‌ورکس is hijacked: a payload saved by an older build must never
+      // bring its listing back.
+      SharedPreferences.setMockInitialValues(<String, Object>{
+        'radar_platforms': '{"حامی‌ورکس": true, "کارلنسر": false}',
+      });
+      final platforms = await StorageService().loadPlatforms();
+      expect(platforms['حامی‌ورکس'], isFalse);
+      expect(platforms['کارلنسر'], isFalse);
+      expect(platforms['لنسریفای'], isTrue);
+    });
+
+    test('a new source appears after an update without losing user choices', () async {
+      await storage.savePlatforms(<String, bool>{
+        'کارلنسر': true,
+        'پونیشا': false,
+        'پارس‌کدرز': true,
+      });
+      final platforms = await storage.loadPlatforms();
+      expect(platforms['پونیشا'], isFalse);
+      expect(platforms['کافه پروژه'], isTrue);
+    });
   });
 }

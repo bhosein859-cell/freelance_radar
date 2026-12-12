@@ -29,7 +29,21 @@ class StorageService {
   static const _cacheSourceStatusKey = 'radar_cached_source_status';
   static const _seenIdsKey = 'radar_seen_ids';
 
-  static const List<String> defaultPlatforms = <String>['کارلنسر', 'پونیشا', 'پارس‌کدرز'];
+  static const List<String> defaultPlatforms = <String>[
+    'کارلنسر',
+    'پونیشا',
+    'پارس‌کدرز',
+    'لنسریفای',
+    'پارس‌فریلنسر',
+    'تایپیران',
+    'کافه پروژه',
+    'انجام میدم',
+    'کایا',
+  ];
+
+  /// Sources that exist as chips but stay off until the user turns them on:
+  /// the domain is hijacked, so its listing must never be scraped by default.
+  static const List<String> disabledByDefaultPlatforms = <String>['حامی‌ورکس'];
 
   /// Keeps the cache well below the practical `shared_preferences` limit.
   static const int _maxCachedProjects = 240;
@@ -54,15 +68,29 @@ class StorageService {
 
   Future<Map<String, bool>> loadPlatforms() async {
     final raw = (await _prefs).getString(_platformsKey);
-    final defaults = <String, bool>{for (final name in defaultPlatforms) name: true};
+    final defaults = <String, bool>{
+      for (final name in defaultPlatforms) name: true,
+      for (final name in disabledByDefaultPlatforms) name: false,
+    };
     if (raw == null || raw.isEmpty) return defaults;
     try {
       final decoded = Map<String, dynamic>.from(jsonDecode(raw) as Map);
-      // Keep the canonical order and add sources that appeared in newer builds.
-      final result = <String, bool>{for (final name in defaultPlatforms) name: defaults[name]!};
-      decoded.forEach((key, value) {
-        result[key] = value is bool ? value : value.toString() == 'true';
-      });
+      // Keep the canonical order, and add the sources that appeared in newer
+      // builds. Only stored keys override the default: a key that was never
+      // saved (or a brand-new source) keeps its default state, so a source
+      // that must stay off cannot be enabled by an old payload.
+      final result = <String, bool>{...defaults};
+      for (final name in {...defaults.keys, ...decoded.keys}) {
+        if (!decoded.containsKey(name)) continue;
+        final value = decoded[name];
+        result[name] = value is bool ? value : value.toString() == 'true';
+      }
+      // A source that is unavailable (hijacked domain) must stay off even
+      // when an older payload enabled it: otherwise the update would silently
+      // start scraping a dead/spam domain again.
+      for (final name in disabledByDefaultPlatforms) {
+        result[name] = false;
+      }
       return result;
     } catch (_) {
       return defaults;

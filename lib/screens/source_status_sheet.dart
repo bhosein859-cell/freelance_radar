@@ -59,6 +59,8 @@ class SourceStatusSheet extends StatelessWidget {
         return Icons.wifi_off;
       case ScrapeStatus.parseError:
         return Icons.code_off;
+      case ScrapeStatus.unavailable:
+        return Icons.public_off;
       case ScrapeStatus.unknown:
         return Icons.help_outline;
     }
