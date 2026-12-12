@@ -240,10 +240,18 @@ jobs:
           body: |
             نسخهٔ اندروید ساخته‌شده از کامیت `${{ github.sha }}`.
 
-            - نام فایل: `freelance-radar.apk` (نصب مستقیم روی گوشی)
+            **۱۰ منبع:** کارلنسر، پونیشا، پارس‌کدرز، لنسریفای، پارس‌فریلنسر،
+            تایپیران، کافه پروژه، انجام میدم، کایا (فقط مرورگر) و حامی‌ورکس (خاموش).
+
+            نصب: فایل `freelance-radar.apk` را روی گوشی باز کنید.
+
             - مجوز اینترنت داخلی و پشتیبانی از بازکردن پیوند پروژه‌ها
-            - تست‌ها: ۷۷ تست سبز، `flutter analyze` بدون خطا
-          files: build/app/outputs/flutter-apk/app-release.apk
+            - ۱۰۰ تست سبز، `flutter analyze` بدون خطا
+          # A stable asset name keeps one short link working for every build:
+          # https://github.com/bhosein859-cell/freelance_radar/releases/latest/download/freelance-radar.apk
+          files: |
+            build/app/outputs/flutter-apk/app-release.apk
+          asset_name: freelance-radar.apk
           fail_on_unmatched_files: true
           make_latest: true
 
