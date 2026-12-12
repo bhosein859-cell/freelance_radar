@@ -229,6 +229,13 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+      # The asset takes its name from the file, and `action-gh-release` has no
+      # rename input, so the APK is copied under a stable name. That keeps
+      #   https://github.com/<owner>/<repo>/releases/latest/download/freelance-radar.apk
+      # working for every build instead of pointing at version-named globs.
+      - name: Give the APK a stable file name
+        run: cp build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/freelance-radar.apk
+
       # Direct download link for phones: release assets are public for public
       # repositories, while workflow artifacts always require a GitHub login.
       - name: Publish APK to Releases
@@ -247,11 +254,8 @@ jobs:
 
             - مجوز اینترنت داخلی و پشتیبانی از بازکردن پیوند پروژه‌ها
             - ۱۰۰ تست سبز، `flutter analyze` بدون خطا
-          # A stable asset name keeps one short link working for every build:
-          # https://github.com/bhosein859-cell/freelance_radar/releases/latest/download/freelance-radar.apk
           files: |
-            build/app/outputs/flutter-apk/app-release.apk
-          asset_name: freelance-radar.apk
+            build/app/outputs/flutter-apk/freelance-radar.apk
           fail_on_unmatched_files: true
           make_latest: true
 
