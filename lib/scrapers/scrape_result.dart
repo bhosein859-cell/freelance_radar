@@ -36,6 +36,10 @@ enum ScrapeStatus {
   /// The HTML was fetched but did not contain the expected structure.
   parseError,
 
+  /// The domain is dead, parked, or hijacked and no longer serves the project
+  /// list (it may redirect to an unrelated, possibly malicious, host).
+  unavailable,
+
   /// Anything not covered above.
   unknown;
 
@@ -55,6 +59,7 @@ enum ScrapeStatus {
         ScrapeStatus.timeout => 'پایان مهلت',
         ScrapeStatus.networkError => 'خطای شبکه',
         ScrapeStatus.parseError => 'ساختار صفحه ناشناخته',
+        ScrapeStatus.unavailable => 'دامنه در دسترس نیست',
         ScrapeStatus.unknown => 'خطای نامشخص',
       };
 }

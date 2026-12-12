@@ -16,6 +16,14 @@ class SettingsScreen extends StatefulWidget {
 class _SettingsScreenState extends State<SettingsScreen> {
   final _controller = TextEditingController();
   Map<String, bool> _platforms = <String, bool>{};
+
+  /// Honest, static notes for sources that cannot behave like a normal board.
+  static const Map<String, String> _sourceNotes = <String, String>{
+    'حامی‌ورکس':
+        'دامنهٔ این سایت اکنون به یک سایت نامرتبط هدایت می‌شود؛ برای همین پیش‌فرض خاموش است.',
+    'کایا': 'فهرست پروژه‌ها را فقط با اجرای جاوااسکریپت نشان می‌دهد؛ HTML آن پروژه‌ای ندارد.',
+    'انجام میدم': 'این سایت بسته‌های خدمات (کاره) منتشر می‌کند، نه پروژه‌های باز کارفرما.',
+  };
   Map<String, String> _sourceStatus = <String, String>{};
   List<String> _keywords = <String>[];
   bool _loaded = false;
@@ -111,7 +119,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     contentPadding: EdgeInsets.zero,
                     title: Text(name),
                     subtitle: _sourceStatus[name] == null || _sourceStatus[name]!.isEmpty
-                        ? null
+                        ? (_sourceNotes[name] == null
+                            ? null
+                            : Text(
+                                _sourceNotes[name]!,
+                                style: theme.textTheme.bodySmall,
+                              ))
                         : Text(
                             'آخرین وضعیت: ${_sourceStatus[name]}',
                             style: theme.textTheme.bodySmall,
@@ -174,7 +187,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   child: Padding(
                     padding: const EdgeInsets.all(16),
                     child: Text(
-                      'برنامه اطلاعات را مستقیم از وب‌سایت‌های منبع (کارلنسر، پونیشا، پارس‌کدرز) '
+                      'برنامه اطلاعات را مستقیم از وب‌سایت‌های منبع (کارلنسر، پونیشا، '
+                      'پارس‌کدرز، لنسریفای، پارس‌فریلنسر، تایپیران، کافه پروژه، '
+                      'انجام میدم، کایا) '
                       'دریافت می‌کند و هیچ داده‌ای به سرور دیگری ارسال نمی‌شود. '
                       'اگر سایتی درخواست خودکار را مسدود کند (Cloudflare، آروان‌کلاد یا کد امنیتی)، '
                       'همان منبع خالی می‌ماند و پیام دقیق در «وضعیت منابع» نمایش داده می‌شود؛ '

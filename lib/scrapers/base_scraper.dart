@@ -22,6 +22,22 @@ class ScrapeParseException implements Exception {
   String toString() => 'ScrapeParseException: $message${details == null ? '' : ' ($details)'}';
 }
 
+/// Signals that the site is reachable but structurally cannot provide a
+/// public project list (dead/hijacked domain, JavaScript-only listing, a
+/// marketplace that only publishes ready-made services).
+///
+/// The parser throws this with an accurate Persian explanation so the UI can
+/// say *why* the source is empty instead of pretending it found nothing.
+class ScrapeUnavailableException implements Exception {
+  const ScrapeUnavailableException(this.message, {this.details});
+
+  final String message;
+  final String? details;
+
+  @override
+  String toString() => 'ScrapeUnavailableException: $message';
+}
+
 /// Signals an anti-bot wall (Cloudflare, ArvanCloud, CAPTCHA, JS challenge).
 class BotProtectionException implements Exception {
   const BotProtectionException({
@@ -146,6 +162,7 @@ abstract class BaseScraper {
       case ScrapeStatus.rateLimited:
       case ScrapeStatus.timeout:
       case ScrapeStatus.networkError:
+      case ScrapeStatus.unavailable:
       case ScrapeStatus.unknown:
         return false;
     }
@@ -235,6 +252,7 @@ abstract class BaseScraper {
   }
 
   Future<_AttemptOutcome> _attempt(String url) async {
+    final requestedUri = Uri.parse(url);
     Response<String>? response;
     DioException? requestError;
 
@@ -280,6 +298,17 @@ abstract class BaseScraper {
     final html = response.data ?? '';
     final finalUrl = response.realUri.toString();
     final lowerHtml = html.toLowerCase();
+
+    // A hijacked or parked domain may answer 200 with unrelated content. Never
+    // parse it: report the source as unavailable instead of shipping spam.
+    if (isForeignRedirect(requestedUri, response.realUri)) {
+      return _AttemptFailure(
+        status: ScrapeStatus.unavailable,
+        statusCode: status,
+        message: _foreignHostMessage,
+        debug: 'redirected url=$finalUrl',
+      );
+    }
     final headers = response.headers.map
         .map((key, values) => MapEntry(key.toLowerCase(), values.join(',')));
 
@@ -345,6 +374,13 @@ abstract class BaseScraper {
         statusCode: status,
         message: _blockedMessage(error.provider),
         debug: 'challenge=${error.provider} url=$finalUrl',
+      );
+    } on ScrapeUnavailableException catch (error) {
+      return _AttemptFailure(
+        status: ScrapeStatus.unavailable,
+        statusCode: status,
+        message: error.message,
+        debug: '${error.details ?? '-'} url=$finalUrl',
       );
     } on ScrapeParseException catch (error) {
       return _AttemptFailure(
@@ -447,6 +483,9 @@ abstract class BaseScraper {
     if (status >= 500) return ScrapeStatus.serverError;
     return ScrapeStatus.unknown;
   }
+
+  static const String _foreignHostMessage =
+      'این سایت به دامنه دیگری هدایت می‌شود و محتوای معتبر پروژه ندارد.';
 
   String _httpMessage(int status) {
     if (status == 429) {
@@ -951,6 +990,25 @@ class _AttemptSuccess extends _AttemptOutcome {
   final List<FreelanceProject> projects;
   final int statusCode;
   final String? debug;
+}
+
+/// True when the request ended on a host unrelated to the requested one,
+/// e.g. a hijacked domain that now answers with gambling spam.
+bool isForeignRedirect(Uri requested, Uri actual) {
+  final from = _registrableHost(requested.host);
+  final to = _registrableHost(actual.host);
+  if (from.isEmpty || to.isEmpty) {
+    return false;
+  }
+  return from != to;
+}
+
+String _registrableHost(String host) {
+  final parts = host.toLowerCase().split('.').where((p) => p.isNotEmpty).toList();
+  if (parts.length < 2) {
+    return parts.join('.');
+  }
+  return parts.sublist(parts.length - 2).join('.');
 }
 
 class _AttemptFailure extends _AttemptOutcome {
