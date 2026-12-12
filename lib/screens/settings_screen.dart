@@ -129,8 +129,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             'آخرین وضعیت: ${_sourceStatus[name]}',
                             style: theme.textTheme.bodySmall,
                           ),
+                    // Unavailable sources stay visible (so the reason is
+                    // discoverable) but cannot be switched on: the scraper
+                    // would only report the same failure again.
                     value: _platforms[name] ?? false,
-                    onChanged: (value) => _setPlatform(name, value),
+                    onChanged: StorageService.disabledByDefaultPlatforms.contains(name)
+                        ? null
+                        : (value) => _setPlatform(name, value),
                   ),
                 ),
                 const Divider(height: 32),

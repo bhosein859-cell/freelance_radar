@@ -85,6 +85,12 @@ class StorageService {
         final value = decoded[name];
         result[name] = value is bool ? value : value.toString() == 'true';
       }
+      // A source that is unavailable (hijacked domain) must stay off even
+      // when an older payload enabled it: otherwise the update would silently
+      // start scraping a dead/spam domain again.
+      for (final name in disabledByDefaultPlatforms) {
+        result[name] = false;
+      }
       return result;
     } catch (_) {
       return defaults;

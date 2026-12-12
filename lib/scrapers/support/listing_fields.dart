@@ -35,7 +35,7 @@ class ListingFields {
   );
 
   static final RegExp _proposalAfterLabel =
-      RegExp(r'پیشنهاد(?:ها|های)?(?:\s*:|\s+)\s*([0-9۰-۹٠-٩]{1,4})');
+      RegExp(r'پیشنهاد(?:ها|های)?\s*:?\s*([0-9۰-۹٠-٩]{1,4})');
 
   static final RegExp _proposalBeforeLabel =
       RegExp(r'([0-9۰-۹٠-٩]{1,4})\s*پیشنهاد(?:ها)?(?:[^\u0600-\u06FF]|$)');
